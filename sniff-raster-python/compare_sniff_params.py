@@ -1,7 +1,7 @@
 """Compare the Python sniff_params outputs with the MATLAB ones, session by session.
 
 Usage:
-    python compare_sniff_params.py [--ml-dir E:/cbm-odor/sniff/] [--py-dir E:/cbm-odor/sniff_py/]
+    python compare_sniff_params.py [--ml-dir E:/cbm-odor/output/sniff/] [--py-dir E:/cbm-odor/output/sniff_py/]
 
 Writes <py-dir>/validation.csv and prints a summary.
 """
@@ -29,8 +29,8 @@ def compare_params(ml, py):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--ml-dir', default='E:/cbm-odor/sniff/')
-    ap.add_argument('--py-dir', default='E:/cbm-odor/sniff_py/')
+    ap.add_argument('--ml-dir', default='E:/cbm-odor/output/sniff/')
+    ap.add_argument('--py-dir', default='E:/cbm-odor/output/sniff_py/')
     args = ap.parse_args()
 
     read = lambda d: pd.read_csv(os.path.join(d, 'sniff_inventory.csv'), dtype={'mouse': str, 'session': str})

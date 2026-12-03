@@ -101,7 +101,7 @@ if length(spikes)<50
 end
 
 passes_gate = over>0.1 &&  over<66 && rpv<vio;
-fprintf('%s: rate=%.3f Hz, rpv=%.4f, passes quality gate: %d\n', titl, over, rpv, passes_gate)
+fprintf('%s: rate=%.3f spikes/sec, rpv=%.4f, passes quality gate: %d\n', titl, over, rpv, passes_gate)
 if ~passes_gate
     warning('sniff_raster.m would have skipped this cluster.')
 end

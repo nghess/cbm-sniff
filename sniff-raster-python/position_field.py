@@ -51,7 +51,7 @@ class FieldSession:
 
 
 def deflections(fsess, spikes):
-    """Latency (ms) and signed size (Hz, rate minus the profile's mean) of each arena bin's largest
+    """Latency (ms) and signed size (spikes/sec, rate minus the profile's mean) of each arena bin's largest
     post-inhalation deflection, as (nx, ny) arrays (NaN for empty bins or bins with too few spikes), and
     the polarity (+1 peak, -1 trough) they all share: that of the largest deflection of the profile over
     all of the epoch's sniffs, so every bin is measured the same way."""
@@ -144,7 +144,7 @@ def plot_position_field(fsess, cluster, stats='', save_path=None, show=True, sho
             if iy == sess.ny - 1 and ix == sess.nx // 2:
                 ax.set_xlabel('latency from inhalation (ms)')
             if ix == 0 and iy == sess.ny // 2:
-                ax.set_ylabel('sniff freq (Hz)')
+                ax.set_ylabel('sniff freq (sniffs/sec)')
             n = (fsess.sniff_bin == b).sum()
             label = f'x{ix} y{iy}\n{n} sniffs'
             if b not in fields:
@@ -164,7 +164,7 @@ def plot_position_field(fsess, cluster, stats='', save_path=None, show=True, sho
                 cb.outline.set_linewidth(0.5)
                 if show_deflection and not np.isnan(latency[ix, iy]):
                     ax.axvline(latency[ix, iy], color=DEFLECTION_COLOR, ls='--', lw=1.2)
-                    ax.text(latency[ix, iy] + 4, 0.04, f'{kind} {latency[ix, iy]:.0f} ms\n{size[ix, iy]:+.1f} Hz',
+                    ax.text(latency[ix, iy] + 4, 0.04, f'{kind} {latency[ix, iy]:.0f} ms\n{size[ix, iy]:+.1f} spikes/sec',
                             transform=ax.get_xaxis_transform(), ha='left', va='bottom', **inset)
 
     line = (f'\ndashed line: largest {kind} of the latency profile ({kind}s dominate over all sniffs)'

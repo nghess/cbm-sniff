@@ -46,9 +46,9 @@ from cbmcore import Session, load_units
 from sniff_rate_model import (BIN_MS, EXPERIMENT, MAX_FRAME_GAP_MS, MIN_SPIKES, SNIFF_DF, SNIFF_DIR, N_SHUFFLE,
                               SEED, covariates, cv_sse, folds, natural_spline, ols, session_table)
 
-HMM_DIR = 'E:/cbm-odor/hmm/'  # <mouse>/<session>/sniff_hmm_3state.csv (cbm-hmm, sniffhmm.export)
+HMM_DIR = 'E:/cbm-odor/output/hmm/'  # <mouse>/<session>/sniff_hmm_3state.csv (cbm-hmm, sniffhmm.export)
 HMM_FILE = 'sniff_hmm_3state.csv'
-OUT_DIR = 'E:/cbm-odor/sniff/'  # sniff_hmm_model.csv, sniff_hmm_sessions.csv
+OUT_DIR = 'E:/cbm-odor/output/sniff/'  # sniff_hmm_model.csv, sniff_hmm_sessions.csv
 REGIONS = ['ob', 'hc']
 N_STATES = 3
 SLOW_S = 10

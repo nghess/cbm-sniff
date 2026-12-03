@@ -1,6 +1,6 @@
 clear
 rng("shuffle")
-sniff_dir='E:/cbm-odor/sniff/';%<mouse>/<session>/sniff_params.mat from make_sniff_params.m
+sniff_dir='E:/cbm-odor/output/sniff/';%<mouse>/<session>/sniff_params.mat from make_sniff_params.m
 ks_root='E:/cbm-odor/';%phy-curated spikes in <region>-ks/<mouse>/<session>/
 fig_dir=fullfile(sniff_dir,'figs');%figures are saved to <mouse>/<session>/ in here
 png_dir=fullfile(sniff_dir,'png');%.png copies of the figures, same layout

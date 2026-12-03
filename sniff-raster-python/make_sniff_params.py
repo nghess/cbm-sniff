@@ -6,7 +6,9 @@ smoothed sniff signal and an inventory of saved/rejected sessions.
 
 The port follows the MATLAB script step by step, including its quirks, so that
 the outputs can be compared with the MATLAB ones:
-  - all times are MATLAB-style 1-based sample numbers of the 1 kHz signal
+  - all times are ms on the spike clock: sample i (0-based) of the 1 kHz signal is at i ms, as spike_times / 30. Until
+    Nov 30, 2026 (and in MATLAB) they were 2 ms late: 1-based sample numbers, and 1 more from the peak search. The older
+    files are in output/_pre_sniff_offset_fix_2026-11-30/.
   - in_amps/ex_amps are row numbers, not amplitudes (as in the MATLAB script)
   - rejected inhalations appear as rows with e_locs, in_amps and ex_amps set to 0
 
@@ -27,7 +29,7 @@ from scipy import signal
 
 SRC = 'E:/cbm-odor/preprocessed/'  # searched for <mouse>/<session>/sniff.npy
 EVENTS_DIR = 'E:/cbm-odor/events/'  # <mouse>/<session>/events.csv; last timestamp_ms is the end of the session
-OUT_DIR = 'E:/cbm-odor/sniff_py/'  # outputs are saved to <mouse>/<session>/ in here
+OUT_DIR = 'E:/cbm-odor/output/sniff_py/'  # outputs are saved to <mouse>/<session>/ in here
 FS_RAW = 30e3  # acquisition board sampling rate of sniff.npy
 FS = 1e3  # sniff is downsampled to this so that all times are in ms
 SCANWINDOW = 2000
@@ -89,14 +91,14 @@ def preprocess(raw, session_end):
 
 
 def find_sniffs(sniff):
-    """Peak detection in overlapping 2*SCANWINDOW windows. Returns 1-based i_locs, e_locs (with repeats)."""
+    """Peak detection in overlapping 2*SCANWINDOW windows. Returns i_locs, e_locs in ms (0-based samples; with repeats)."""
     scanner = np.arange(1, len(sniff) + 1, SCANWINDOW)
     i_locs, e_locs = [], []
     for scan in range(1, len(scanner) - 1):
         start = scanner[scan - 1]
         zniff = zscore(sniff[start - 1:scanner[scan + 1]])
-        i_locs.append(matlab_findpeaks(zniff, MIN_PEAK_DIST, 0.5) + 1 + start)
-        e_locs.append(matlab_findpeaks(-zniff, MIN_PEAK_DIST, 0.5) + 1 + start)
+        i_locs.append(matlab_findpeaks(zniff, MIN_PEAK_DIST, 0.5) + start - 1)
+        e_locs.append(matlab_findpeaks(-zniff, MIN_PEAK_DIST, 0.5) + start - 1)
     cat = lambda a: np.concatenate(a).astype(float) if a else np.zeros(0)
     return cat(i_locs), cat(e_locs)
 
@@ -119,7 +121,7 @@ def sniff_params_from_signal(sniff, excluded=False):
     bad_locs = []
     fsniff = FS / np.diff(i_locs)
     q['mean_sniff_hz'] = fsniff.mean() if fsniff.size else np.nan
-    # sessions with a mean sniff rate >15 Hz are rejected below, but are still cleaned
+    # sessions with a mean sniff rate >15 sniffs/sec are rejected below, but are still cleaned
     # up the same way so their detections can be inspected
 
     # reject unrealistic sniffs and the 2 on either side
@@ -139,11 +141,11 @@ def sniff_params_from_signal(sniff, excluded=False):
         ex_amps[eglind - 1] = np.nan
 
     # reject sniffs around places where the signal clips or flatlines
-    clips = np.flatnonzero(np.diff(sniff, 6) == 0) + 1
+    clips = np.flatnonzero(np.diff(sniff, 6) == 0)
     # the first and last (SMOO-1)/2 samples are a single polynomial fit from the smoothing,
     # so their 6th difference is ~0 by construction and only rounding decides if it is exactly 0
     edge_n = (SMOO - 1) // 2
-    clips = clips[(clips > edge_n) & (clips + 6 <= len(sniff) - edge_n)]
+    clips = clips[(clips >= edge_n) & (clips + 7 <= len(sniff) - edge_n)]  # 0-based
     for clip in clips:
         lo, hi = clip - 3 * SMOO, clip + 3 * SMOO
         hit = np.flatnonzero((i_locs >= lo) & (i_locs <= hi))
@@ -273,13 +275,13 @@ def process_session(sniff_file, out_dir, redo=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--experiment', default='cbm-odor', help='E:/<experiment>/ (default cbm-odor)')
-    ap.add_argument('--out-dir', help='default E:/<experiment>/sniff_py/')
+    ap.add_argument('--out-dir', help='default E:/<experiment>/output/sniff_py/')
     ap.add_argument('--redo', action='store_true', help='reprocess sessions that already have sniff_params.npy')
     ap.add_argument('--sessions', nargs='*', help='only these <mouse>/<session> (default: all)')
     args = ap.parse_args()
     global SRC, EVENTS_DIR
     SRC, EVENTS_DIR = f'E:/{args.experiment}/preprocessed/', f'E:/{args.experiment}/events/'
-    args.out_dir = args.out_dir or f'E:/{args.experiment}/sniff_py/'
+    args.out_dir = args.out_dir or f'E:/{args.experiment}/output/sniff_py/'
 
     files = sorted(glob.glob(os.path.join(SRC, '**', 'sniff.npy'), recursive=True))
     if args.sessions:

@@ -1,12 +1,12 @@
 """Rate maps per second vs per sniff: does place tuning survive normalizing by sniffing?
 
-The usual rate map divides each spatial bin's spike count by its occupancy (spikes / s). If the animal
+The usual rate map divides each spatial bin's spike count by its occupancy (spikes/sec). If the animal
 sniffs faster in some places and the unit fires more when it sniffs faster (as many OB units do), the
 rate map shows a "place field" that is really a sniff-rate field. Dividing the rate map by the sniff-rate
-map (sniffs / s in the same bin) gives spikes per sniff, which removes that:
+map (sniffs/sec in the same bin) gives spikes per sniff, which removes that:
 
-    rate       r_i = spikes_i / occ_i                 (Hz)
-    sniff rate f_i = sniffs_i / occ_i                 (Hz)
+    rate       r_i = spikes_i / occ_i                 (spikes/sec)
+    sniff rate f_i = sniffs_i / occ_i                 (sniffs/sec)
     per sniff  s_i = r_i / f_i = spikes_i / sniffs_i  (spikes per sniff)
 
 Binning, frames, epochs and the spike-to-frame alignment are those of spatial_info.py (the cluster-viewer
@@ -17,7 +17,7 @@ same bins: occupancy >= spatial_info.MIN_OCCUPANCY_S and >= MIN_SNIFFS_PER_BIN s
 smoothed.
 
 Scores per unit and epoch (search / retrieval), both Skaggs information in bits/spike:
-  - si_rate: the usual SI, p_i = occupancy fraction, r_i = spikes / s. It is the KL divergence of the
+  - si_rate: the usual SI, p_i = occupancy fraction, r_i = spikes/sec. It is the KL divergence of the
     spikes' spatial distribution from the occupancy distribution.
   - si_sniff: the same with sniffs as the occupancy, p_i = fraction of sniffs, r_i = spikes / sniff,
     i.e. the KL divergence of the spikes' spatial distribution from the sniffs'.
@@ -46,7 +46,7 @@ import pandas as pd
 import spatial_info as si
 from sniff_locking import SNIFF_DIR, load_sniffs
 
-OUT_FILE = 'E:/cbm-odor/sniff/sniff_rate_map.csv'  # one file per epoch: <out>_<epoch>.csv
+OUT_FILE = 'E:/cbm-odor/output/sniff/sniff_rate_map.csv'  # one file per epoch: <out>_<epoch>.csv
 EPOCHS = list(si.EPOCH_OUTPUTS)
 MIN_SNIFFS_PER_BIN = 10
 N_SHUFFLE = 500
@@ -85,8 +85,8 @@ class MapSession(si.Session):
         return j[frames[j] == fi]
 
     def maps(self, spikes_ms, epoch):
-        """Flat maps (NaN outside the epoch's valid bins): spikes, occupancy (s), sniffs, rate (Hz),
-        sniff rate (Hz) and spikes per sniff."""
+        """Flat maps (NaN outside the epoch's valid bins): spikes, occupancy (s), sniffs, rate (spikes/sec),
+        sniff rate (sniffs/sec) and spikes per sniff."""
         b = self.frame_bin[self.frames[epoch][self.spike_frames(spikes_ms, epoch)]]
         spikes = np.bincount(b[b >= 0], minlength=self.n_bins).astype(float)
         occ, n_sniffs, valid = self.occ_s[epoch], self.n_sniffs[epoch].astype(float), self.valid[epoch]
@@ -142,7 +142,7 @@ class MapSession(si.Session):
 
 
 def plot_maps(ms, spikes_ms, epoch='search', title='', save_path=None, show=True):
-    """Rate map (Hz), sniff-rate map (Hz) and spikes-per-sniff map of one unit side by side, with each
+    """Rate map (spikes/sec), sniff-rate map (sniffs/sec) and spikes-per-sniff map of one unit side by side, with each
     valid bin's rate against its sniff rate. Bins left out (low occupancy or < MIN_SNIFFS_PER_BIN
     sniffs) are grey. Returns the flat maps (see MapSession.maps)."""
     import matplotlib.pyplot as plt
@@ -150,7 +150,7 @@ def plot_maps(ms, spikes_ms, epoch='search', title='', save_path=None, show=True
     extent = (*si.ARENA_X_RANGE_PX, si.ARENA_Y_RANGE_PX[1], si.ARENA_Y_RANGE_PX[0])
     fig, axes = plt.subplots(1, 4, figsize=(13, 5.2), gridspec_kw=dict(width_ratios=[1, 1, 1, 1.6]))
     cmap = plt.get_cmap('viridis').with_extremes(bad='0.85')
-    panels = [('rate', 'spikes / s', 'Hz'), ('sniff_rate', 'sniffs / s', 'Hz'),
+    panels = [('rate', 'rate', 'spikes/sec'), ('sniff_rate', 'sniff rate', 'sniffs/sec'),
               ('per_sniff', 'spikes / sniff', 'spikes/sniff')]
     for ax, (key, name, unit) in zip(axes, panels):
         im = ax.imshow(ms.grid(m[key]), cmap=cmap, extent=extent, interpolation='nearest')
@@ -167,7 +167,7 @@ def plot_maps(ms, spikes_ms, epoch='search', title='', save_path=None, show=True
     f = np.linspace(0, np.nanmax(m['sniff_rate']) * 1.05, 2)
     ax.plot(f, mean_per_sniff * f, color='C1', lw=1.5, label=f'mean spikes/sniff ({mean_per_sniff:.2f})')
     r = np.corrcoef(m['sniff_rate'][valid], m['rate'][valid])[0, 1]
-    ax.set(xlabel='sniff rate in bin (Hz)', ylabel='firing rate in bin (Hz)', xlim=(0, None), ylim=(0, None))
+    ax.set(xlabel='sniff rate in bin (sniffs/sec)', ylabel='firing rate in bin (spikes/sec)', xlim=(0, None), ylim=(0, None))
     ax.set_title(f'one dot per bin, r = {r:.2f}', fontsize=9)
     ax.legend(fontsize=8, frameon=False, loc='upper left')
     ax.spines[['top', 'right']].set_visible(False)

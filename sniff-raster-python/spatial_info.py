@@ -44,9 +44,9 @@ from scipy.stats import norm
 
 from cbmcore import epochs, label_epochs
 
-SNIFF_DIR = 'E:/cbm-odor/sniff/'  # <mouse>/<session>/sniff_params.mat; defines the session list
+SNIFF_DIR = 'E:/cbm-odor/output/sniff/'  # <mouse>/<session>/sniff_params.mat; defines the session list
 DATA_ROOT = 'E:/cbm-odor/'  # events/<mouse>/<session>/events.csv, <region>-ks/<mouse>/<session>/
-OUT_FILE = 'E:/cbm-odor/sniff/spatial_info.csv'
+OUT_FILE = 'E:/cbm-odor/output/sniff/spatial_info.csv'
 REGIONS = ['ob', 'hc']
 SEED = 0
 # settings from cluster_viewer/config.py
@@ -191,7 +191,7 @@ class Session:
         return j.size, si_of(bins[j]), null
 
     def rate_map(self, spike_times):
-        """Flat firing-rate map (Hz) of spikes aligned to their nearest frame; NaN in unvisited bins."""
+        """Flat firing-rate map (spikes/sec) of spikes aligned to their nearest frame; NaN in unvisited bins."""
         b = self.frame_bin[nearest_frame(spike_times, self.frame_ms)]
         counts = np.bincount(b[b >= 0], minlength=self.n_bins)
         rate = np.full(self.n_bins, np.nan)

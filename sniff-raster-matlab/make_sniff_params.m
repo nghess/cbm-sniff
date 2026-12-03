@@ -1,7 +1,7 @@
 clear
 src='E:/cbm-odor/preprocessed/';%top-level data folder; searched recursively for sniff files
 events_dir='E:/cbm-odor/events/';%<mouse>/<session>/events.csv; last timestamp_ms is the end of the session
-out_dir='E:/cbm-odor/sniff/';%outputs are saved to <mouse>/<session>/ in here
+out_dir='E:/cbm-odor/output/sniff/';%outputs are saved to <mouse>/<session>/ in here
 inv_file=fullfile(out_dir,'sniff_inventory.csv');%one row per session: saved or why it was rejected
 redo=false;%true reprocesses sessions that already have sniff_params.mat
 Fs_raw=30e3;%acquisition board sampling rate of sniff.npy
@@ -11,6 +11,8 @@ scanwindow=2e3;
 smoo=25;%smoothing span (ms)
 min_peak_dist=50;%ms; only the tallest peak within this distance counts, so small bumps next to a real sniff are ignored
 excluded_mice={'9004'};%known poor sniff signal; always rejected, but still saved for inspection
+%all times are ms on the spike clock: sample 1 of the 1 kHz signal is at 0 ms, as spike_times/30. until Nov 30, 2026 they
+%were 2 ms late (1-based sample numbers, plus 1 more from the peak search)
 %%
 for sp=1:length(sniffpile)
     fold=sniffpile(sp).folder;
@@ -62,8 +64,8 @@ for sp=1:length(sniffpile)
             [~,in_locs] = findpeaks(zniff,'MinPeakDistance',min_peak_dist,'MinPeakProminence',0.5); %find inhalation points
             [~,ex_locs] = findpeaks(-zniff,'MinPeakDistance',min_peak_dist,'MinPeakProminence',0.5); %find exhalation points
 
-            i_locs=[i_locs; in_locs+scanner(scan-1)];
-            e_locs=[e_locs; ex_locs+scanner(scan-1)];
+            i_locs=[i_locs; in_locs+scanner(scan-1)-2];%in_locs is 1-based in the window: -1 for the index, -1 for 0-based ms
+            e_locs=[e_locs; ex_locs+scanner(scan-1)-2];
 
             % a piece of code where you can watch examples to
             % quality control
@@ -84,7 +86,7 @@ for sp=1:length(sniffpile)
         bad_locs=[];%declare variable for rejected peaks
         fsniff=(Fs./(diff(i_locs)));%instantaneous frequency
         mean_f=mean(fsniff);
-        %sessions with a mean sniff rate >15 Hz are rejected below, but are still cleaned
+        %sessions with a mean sniff rate >15 sniffs/sec are rejected below, but are still cleaned
         %up the same way so their detections can be inspected
         cuts=find(fsniff>17 | fsniff<0.5);%find unrealistic sniffs to reject
 
@@ -113,7 +115,7 @@ for sp=1:length(sniffpile)
         %the first and last (smoo-1)/2 samples are a single polynomial fit from the smoothing,
         %so their 6th difference is ~0 by construction and only rounding decides if it is exactly 0
         edge_n=(smoo-1)/2;
-        clips=clips(clips>edge_n & clips+6<=length(sniff)-edge_n);
+        clips=clips(clips>edge_n & clips+6<=length(sniff)-edge_n)-1;%0-based ms, as i_locs
         %logic for this loop is the same as the cut finding loop
         for bl=1:length(clips)
 

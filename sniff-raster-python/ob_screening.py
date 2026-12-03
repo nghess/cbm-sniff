@@ -48,7 +48,7 @@ Stage B, not glomerular layer. Without depth this can only make units ambiguous.
 
 screen_label is exclude if any exclude criterion fails, else ambiguous if any ambiguous one does, else include.
 
-Outputs (E:/cbm-odor/sniff/):
+Outputs (E:/cbm-odor/output/sniff/):
   - unit_screening.csv: one row per non-noise OB unit, keyed like the other score CSVs
   - unit_screening_lfp.csv: one row per session and tetrode
   - unit_screening.npz: mean waveforms (uV, 4 wires of the peak tetrode), sniff histograms and LFP
@@ -77,8 +77,8 @@ from sniff_locking import KS_ROOT, SEED, load_sniffs
 from spatial_info import SearchFrames
 
 ROOT = 'E:/cbm-odor/'
-SNIFF_DIR = 'E:/cbm-odor/sniff/'
-OUT_DIR = 'E:/cbm-odor/sniff/'
+SNIFF_DIR = 'E:/cbm-odor/output/sniff/'
+OUT_DIR = 'E:/cbm-odor/output/sniff/'
 REGION = 'ob'
 CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ob_screening_config.json')
 EXCLUDE = ('confined_small', 'osn_terminal_like')
@@ -213,7 +213,7 @@ def waveform_metrics(wf, noise, shanks, cfg):
 # ---------- stage B ----------
 
 def sniff_tests(spikes, on, rand, cfg):
-    """Sniff histogram (Hz) and tests of its peak (excitation) and minimum (dip) against random onsets."""
+    """Sniff histogram (spikes/sec) and tests of its peak (excitation) and minimum (dip) against random onsets."""
     edges = np.arange(0, cfg['hist_window_ms'] + cfg['hist_bin_ms'] / 2, cfg['hist_bin_ms'])
     to_hz = 1e3 / cfg['hist_bin_ms']
 

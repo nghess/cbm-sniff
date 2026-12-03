@@ -21,7 +21,7 @@ sniff_params.mat, this computes:
 Only sniffs wholly in the search epoch are scored (spatial_info.SearchFrames).
 
 Sniff and spike times are handled exactly as in matlab/sniff_raster.m, so latencies match the
-rasters (including the 1-sample offset of i_locs noted in make_sniff_params.py).
+rasters (and their times are on the spike clock, as make_sniff_params.py).
 
 Usage:
     python sniff_locking.py [--sessions 9000/o2 ...] [--n-shuffle 500] [--bin-ms 5] [--out FILE]
@@ -39,9 +39,9 @@ from scipy.ndimage import gaussian_filter
 
 from spatial_info import SearchFrames
 
-SNIFF_DIR = 'E:/cbm-odor/sniff/'  # <mouse>/<session>/sniff_params.mat
+SNIFF_DIR = 'E:/cbm-odor/output/sniff/'  # <mouse>/<session>/sniff_params.mat
 KS_ROOT = 'E:/cbm-odor/'  # phy-curated spikes in <region>-ks/<mouse>/<session>/
-OUT_FILE = 'E:/cbm-odor/sniff/sniff_locking.csv'
+OUT_FILE = 'E:/cbm-odor/output/sniff/sniff_locking.csv'
 REGIONS = ['ob', 'hc']
 FS = 1e3
 WINDOW_MS = 250  # same as pmax in sniff_raster.m
@@ -158,7 +158,7 @@ def score_region(args):
         spikes = spike_times[clusters == cl].astype(float) / 30
         k, lat = assign_spikes(spikes, locs, env)
         counts = np.bincount(np.minimum((lat // bin_ms).astype(int), len(edges) - 2), minlength=len(edges) - 1)
-        rate = 1e3 * counts.sum() / occ.sum()  # spikes/s within the envelope
+        rate = 1e3 * counts.sum() / occ.sum()  # spikes/sec within the envelope
         row = dict(mouse=mouse, session=session, region=region, cluster=cl, group=u['group'],
                    n_spikes=spikes.size, n_spikes_in_window=int(counts.sum()), n_sniffs=locs.size,
                    rate_in_window_hz=rate)

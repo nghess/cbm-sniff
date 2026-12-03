@@ -52,7 +52,7 @@ from sniff_locking import skaggs_info
 from spatial_info import SearchFrames
 
 ROOT = 'E:/cbm-odor/'
-OUT_DIR = 'E:/cbm-odor/theta/'
+OUT_DIR = 'E:/cbm-odor/output/theta/'
 FS = 1000  # hc_lfp.npy sample rate; one sample per ms
 THETA_BAND = (6, 10)
 DELTA_BAND = (1, 4)

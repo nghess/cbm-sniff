@@ -46,7 +46,7 @@ from sniff_locking import SNIFF_DIR, KS_ROOT, WINDOW_MS, SEED, load_sniffs, assi
 from spatial_info import EPOCH_COLUMNS, EPOCH_OUTPUTS, frame_epochs
 
 EVENTS_DIR = 'E:/cbm-odor/events/'  # <mouse>/<session>/events.csv
-OUT_FILE = 'E:/cbm-odor/sniff/position_locking.csv'
+OUT_FILE = 'E:/cbm-odor/output/sniff/position_locking.csv'
 ARENA_X_RANGE_PX = (0, 888)
 ARENA_Y_RANGE_PX = (0, 1968)
 POS_BIN_PX = 296  # 3 x 7 bins; coarser than spatial_info.py so each bin has enough sniffs

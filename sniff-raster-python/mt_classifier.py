@@ -26,9 +26,9 @@ Only sniffs whose whole histogram window lies in the search epoch are used (spat
 and the random onsets alike. Inhalation onsets are i_locs of the MATLAB sniff params: the thermistor's temperature maximum,
 i.e. the zero-flow point at the start of inhalation, which is how the paper defines onset.
 
-Outputs (E:/cbm-odor/sniff/):
+Outputs (E:/cbm-odor/output/sniff/):
   - mt_cell_inventory.csv: one row per OB unit, keyed like the other score CSVs
-  - mt_histograms.npz: each unit's histogram (Hz), from odd and even sniffs, and from one random
+  - mt_histograms.npz: each unit's histogram (spikes/sec), from odd and even sniffs, and from one random
     alignment, for the figures in mt_classifier.ipynb
   - mt_classifier_summary.csv: mixture fit, counts and validation (leave-one-out accuracy, the
     same on randomly aligned histograms, and agreement between odd and even sniffs)
@@ -52,8 +52,8 @@ from sklearn.model_selection import LeaveOneOut, cross_val_predict
 from sniff_locking import KS_ROOT, SEED, load_sniffs
 from spatial_info import SearchFrames
 
-SNIFF_DIR = 'E:/cbm-odor/sniff/'  # <mouse>/<session>/sniff_params.mat
-OUT_FILE = 'E:/cbm-odor/sniff/mt_cell_inventory.csv'
+SNIFF_DIR = 'E:/cbm-odor/output/sniff/'  # <mouse>/<session>/sniff_params.mat
+OUT_FILE = 'E:/cbm-odor/output/sniff/mt_cell_inventory.csv'
 REGION = 'ob'
 DUR_RANGE = (300, 500)  # ms; sniffs used, as in the paper
 WINDOW_MS = 700

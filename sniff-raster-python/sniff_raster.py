@@ -34,8 +34,8 @@ from sniff_locking import FIELD_BWIDTH, FIELD_FREQ_EDGES, FS, KS_ROOT, REGIONS, 
 
 from spatial_info import SearchFrames
 
-SNIFF_DIR = 'E:/cbm-odor/sniff_py/'  # <mouse>/<session>/sniff_params.npy from make_sniff_params.py (or .mat from the MATLAB one)
-OUT_DIR = 'E:/cbm-odor/sniff_py/png/'  # figures are saved to <mouse>/<session>/ in here
+SNIFF_DIR = 'E:/cbm-odor/output/sniff_py/'  # <mouse>/<session>/sniff_params.npy from make_sniff_params.py (or .mat from the MATLAB one)
+OUT_DIR = 'E:/cbm-odor/output/sniff_py/png/'  # figures are saved to <mouse>/<session>/ in here
 PNG_RES = 150  # dpi
 PMAX = WINDOW_MS  # ms either side of inhalation in the raster; also the sniff field's time axis
 CHRON = False  # False = rows sorted by sniff duration, True = chronological
@@ -93,7 +93,7 @@ def field_for_plot(spikes, locs, durs):
 
 def raster_points(spikes, locs, durs, chron=CHRON):
     """raster_stack of sniff_raster.m: one row per spike with columns
-    row number (1-based), latency from inhalation (ms), sniff duration (ms), sniff frequency (Hz)."""
+    row number (1-based), latency from inhalation (ms), sniff duration (ms), sniff frequency (sniffs/sec)."""
     n = len(locs)
     m = min(n, MAXAX)
     # round(linspace(1,n,m)), computed the way MATLAB's linspace does

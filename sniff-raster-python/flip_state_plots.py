@@ -30,7 +30,7 @@ import spatial_info as si
 
 FLIP_STATES = [0, 1, 2]  # as in cluster-states-viewer (config.FLIP_STATES); constant within a trial
 N_BOOT = 1000  # trial bootstraps for the 95% CI
-PNG_DIR = 'E:/cbm-odor/sniff/flip_state_png'  # figures are saved to <region>/<mouse>/<session>/ in here
+PNG_DIR = 'E:/cbm-odor/output/sniff/flip_state_png'  # figures are saved to <region>/<mouse>/<session>/ in here
 
 
 def score_file(epoch, region):
@@ -138,12 +138,12 @@ class FlipSession:
                 ax.set_title(f'flip {s}: latency profile by y position')
                 axes[1, 3].fill_between(lat_c, lo[i], hi[i], color=f'C{i}', alpha=0.2, lw=0)
                 axes[1, 3].plot(lat_c, profiles[i] - mean_profile, color=f'C{i}')
-        fig.colorbar(im, ax=axes[0, :3].tolist(), label='rate (Hz)', shrink=0.8)
+        fig.colorbar(im, ax=axes[0, :3].tolist(), label='rate (spikes/sec)', shrink=0.8)
         axes[1, 0].set_ylabel('y bin (arena long axis)')
-        axes[0, 3].set_xlabel('latency from inhalation (ms)'); axes[0, 3].set_ylabel('rate (Hz)')
+        axes[0, 3].set_xlabel('latency from inhalation (ms)'); axes[0, 3].set_ylabel('rate (spikes/sec)')
         axes[0, 3].set_title('sniff-latency profile by flip state'); axes[0, 3].legend()
         axes[1, 3].axhline(0, color='k', lw=0.5)
-        axes[1, 3].set_xlabel('latency from inhalation (ms)'); axes[1, 3].set_ylabel('rate - mean over flip states (Hz)')
+        axes[1, 3].set_xlabel('latency from inhalation (ms)'); axes[1, 3].set_ylabel('rate - mean over flip states (spikes/sec)')
         axes[1, 3].set_title('difference from mean (95% CI, trial bootstrap)')
         fig.suptitle(f'{self.mouse} {self.session} {self.region} cl {cluster}  [{self.epoch}]{title_stats(info_z, timing_z)}')
         if save_dir:

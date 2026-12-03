@@ -38,7 +38,7 @@ the smoothed signal, and a row in `sniff_inventory.csv` saying whether the sessi
 was rejected.
 
     python make_sniff_params.py [--sessions 9000/o2 ...] [--redo]
-    python make_sniff_params.py --experiment cbm-vision      # E:/cbm-vision/preprocessed/ -> E:/cbm-vision/sniff_py/
+    python make_sniff_params.py --experiment cbm-vision      # E:/cbm-vision/preprocessed/ -> E:/cbm-vision/output/sniff_py/
 
 `--experiment` (default `cbm-odor`) sets the `preprocessed/`, `events/` and `sniff_py/` folders. It was run on cbm-vision on
 Nov 24, 2026, for cbm-direction: 50 of 63 sessions saved, 9004's 11 rejected as always, and 9000-v0 and 9002-v0 rejected for
@@ -56,7 +56,7 @@ session by session and writes `sniff_py/validation.csv`.
 - `<region> cl <id> 250 ms raster.png`: spikes around each inhalation, one row per sniff, sorted by
   sniff duration
 
-It reads `sniff_py/` by default; pass `--sniff-dir E:/cbm-odor/sniff/` to use the MATLAB sniff params.
+It reads `sniff_py/` by default; pass `--sniff-dir E:/cbm-odor/output/sniff/` to use the MATLAB sniff params.
 
     python sniff_raster.py [--sessions 9000/o2 ...] [--sniff-dir DIR] [--out-dir DIR] [--redo]
 
@@ -69,7 +69,7 @@ join one-to-one. They read the MATLAB sniff params in `sniff/`.
 |---|---|---|
 | `sniff_locking.py` | `sniff/sniff_locking.csv` | Sniff locking: Skaggs information between spiking and latency from inhalation, shuffle-corrected (`info_z`, `info_p`), and the peak latency of the sniff field |
 | `spatial_info.py` | `sniff/spatial_info_<epoch>.csv` | Place tuning: Skaggs spatial information and its shuffle z-score (`ssi`), for the search and retrieval epochs separately |
-| `position_locking.py` | `sniff/position_locking_<epoch>.csv` (ob), `position_locking_hc_<epoch>.csv` (hc, from `--regions hc --out E:/cbm-odor/sniff/position_locking_hc.csv`) | Whether position changes a unit's sniff-locking beyond its rate: `interaction_*` (any change in the latency profile) and `timing_*` (a change in when in the sniff it fires) |
+| `position_locking.py` | `sniff/position_locking_<epoch>.csv` (ob), `position_locking_hc_<epoch>.csv` (hc, from `--regions hc --out E:/cbm-odor/output/sniff/position_locking_hc.csv`) | Whether position changes a unit's sniff-locking beyond its rate: `interaction_*` (any change in the latency profile) and `timing_*` (a change in when in the sniff it fires) |
 | `sniff_rate_map.py` | `sniff/sniff_rate_map_<epoch>.csv` (`search`, `retrieval`; ob and hc) | Place tuning per second vs per sniff: `si_rate` (usual SI, spikes / occupancy) and `si_sniff` (spikes / sniffs, i.e. the rate map divided by the sniff-rate map), each with a shuffle z and p; `r_rate_sniff`, how closely the rate map follows the sniff-rate map; `si_sniffing`, how unevenly the session's sniff rate is spread over the arena |
 | `sniff_rate_model.py` | `sniff/sniff_rate_model.csv`, `sniff_rate_tuning.npz`, `sniff_rate_sessions.csv` (ob and hc) | Firing rate against sniff rate (below) |
 
@@ -88,12 +88,12 @@ Every model is scored by cross-validated R² over 5 folds of interleaved 30 s bl
 - `dr2_lin` and `dr2_spl`: the R² that sniff rate adds to `cov`
 - `nonlin_gain`: the spline's R² minus the line's
 - `p_lin` and `p_spl`: shift tests that circularly shift the sniff rate against everything else (200 shifts of at least 30 s)
-- `slope_hz` (raw) and `slope_partial_hz` (beyond covariates): z per Hz
+- `slope_hz` (raw) and `slope_partial_hz` (beyond covariates): z per sniff/sec
 - `r_sniff`: the correlation between z and sniff rate
 
 Sniff rate is the time-weighted 1 / inhalation interval from the MATLAB params. Intervals touching a rejected
-inhalation, or outside 1-20 Hz, are missing, and bins less than half covered are dropped.
-`sniff_rate_tuning.npz` holds raw and partial (residual after `cov`) tuning curves in 1 Hz bins, row for row with
+inhalation, or outside 1-20 sniffs/sec, are missing, and bins less than half covered are dropped.
+`sniff_rate_tuning.npz` holds raw and partial (residual after `cov`) tuning curves in bins of 1 sniff/sec, row for row with
 the CSV. This script takes events, epochs and units from `cbmcore`.
 
     python sniff_rate_model.py [--sessions 9008/x5 ...] [--out DIR] [--workers N]
@@ -101,7 +101,7 @@ the CSV. This script takes events, epochs and units from `cbmcore`.
 ### Firing rate and sniff HMM state
 
 `sniff_hmm_model.py` asks whether a unit's rate depends on the state of cbm-hmm's per-session 3-state sniff HMM
-(`E:/cbm-odor/hmm/<mouse>/<session>/sniff_hmm_3state.csv`: 10 s bins of sniff intervals and running speed, states
+(`E:/cbm-odor/output/hmm/<mouse>/<session>/sniff_hmm_3state.csv`: 10 s bins of sniff intervals and running speed, states
 numbered by sniff rate, 0 slowest). It uses `sniff_rate_model.py`'s bins, z, covariates, folds and cross-validated R².
 Each 250 ms bin takes the state of its nearest frame. The state (two dummies) is scored on top of three baselines:
 
@@ -213,7 +213,7 @@ search until the target is found, and **retrieval** runs from the find until the
 excluded. These scripts used an older edge-triggered copy until Nov 23, 2026. `spatial_info_<epoch>.csv`,
 `position_locking_*` and `sniff_rate_map_<epoch>.csv` were rerun with cbmcore's labels that day; the older
 whole-session `spatial_info.csv`, `sniff_rate_map_all.csv` and `position_locking.csv` were retired (copies in
-`E:/cbm-odor/_pre_search_fix_2026-11-23/`).
+`E:/cbm-odor/output/_pre_search_fix_2026-11-23/`).
 
 Retrieval is short under these labels (about 3 min per session, in 1-2 s bouts), so `position_locking.py` keeps a
 median of only 2 position bins per session in retrieval. A session with fewer than 2 bins that reach
@@ -241,10 +241,22 @@ The `.py` files are in `sniff-raster-python/`. The notebooks are at the top leve
 | `7b_ob_unit_screening.ipynb` | Results of `ob_screening.py`: units removed by each criterion, single-unit quality, waveform polarity and width against the internal reference, why polarity only makes a unit ambiguous, tetrodes whose wires look the same, footprint and SNR, LFP per tetrode, OSN-terminal and juxtaglomerular signatures, the screen against the M/T labels (within mouse, and by sniff peak latency), and example units |
 | `8_sniff_rate_model.ipynb` | Results of `sniff_rate_model.py`: how sniff rate tracks speed, how many units sniff rate explains beyond behavior, line vs curve, the shape of partial tuning curves, direction, unit types (with within-mouse checks), every mouse, and example units |
 | `9_sniff_hmm_firing.ipynb` | Results of `sniff_hmm_model.py`: the 3-state sniff HMM states in the bins, how many units the state explains beyond behavior, beyond sniff rate and beyond 10 s sniff rate and speed, state vs sniff rate per unit, which state units prefer (raw, partial), unit types (with within-mouse checks), every mouse, and example units |
+| `10_sniff_lfp_example.ipynb` | Slide figure: 2 s of the sniff signal with its detected peaks and troughs, above the OB and CA1 LFP (`sniff_lfp.py`). Example session 9000-x1, chosen with cbm-qc's `7_sniff_quality.ipynb`; saves to `output/slides/` |
 
 `flip_state_plots.py` makes a per-unit figure split by trial `flip_state` (0/1/2) within one epoch: place maps,
 sniff-latency profiles, and the latency profile by position along the arena's long (y) axis. It saves one PNG per
 scored unit to `sniff/flip_state_png/<region>/<mouse>/<session>/`.
+
+`sniff_lfp.py` draws a stretch of one session: the sniff signal with its marks, and one OB and one CA1 LFP channel (1-100 Hz).
+`clean_windows` ranks search-epoch windows by sniff quality alone. `slides.py` is the slide style, copied from cbm-direction.
+`sniff_lfp.py` needs cbm-qc at `d:/code/cbm-qc`.
+
+**Sniff times were 2 ms late until Nov 30, 2026.** `i_locs` and `e_locs` were 2 samples after their extremum of the sniff signal (1 from
+1-based numbering, 1 from a `+ 1` in the peak search, both from the MATLAB script) while every consumer read them as ms on the spike clock.
+`make_sniff_params.py` and `.m` now write 0-based ms. `sniff_py/` (cbm-odor and cbm-vision) was regenerated and the MATLAB
+`sniff/*/*/*.mat` files were shifted by -2 (MATLAB had no licence to rerun); each saved session was checked to be the old values minus 2,
+on its extrema, and no session changed status. Copies of the old files, and of the tables, are in
+`output/_pre_sniff_offset_fix_2026-11-30/`. The tables rerun since are in the rerun note of `cbm-qc/CBM_PROJECTS.md`.
 
 ## MATLAB code (`sniff-raster-matlab/`)
 

@@ -3,7 +3,7 @@
 Time is cut into BIN_MS bins over the tracked session. Only bins whose every frame is in the search epoch are
 kept (cbmcore.label_epochs), and bins more than MAX_FRAME_GAP_MS from any frame are dropped. Per bin:
   - z: the unit's spike count, z-scored over the session's kept bins
-  - sniff rate (Hz): the time-weighted mean of 1 / (inhalation-to-inhalation interval) over the bin, from
+  - sniff rate (sniffs/sec): the time-weighted mean of 1 / (inhalation-to-inhalation interval) over the bin, from
     the good inhalations of the MATLAB sniff params (SNIFF_DIR, as sniff_locking.py). Intervals that
     start or end on a rejected inhalation, or that imply a rate outside SNIFF_HZ, are missing; bins less
     than MIN_SNIFF_COVER covered by valid intervals are dropped.
@@ -27,11 +27,11 @@ session's sniff rate.
   p_lin, p_spl:     dr2 against a null that circularly shifts the sniff rate (by at least MIN_SHIFT_S)
                     against everything else, N_SHUFFLE times. The unit's relation to speed and drift
                     is kept; only its alignment with sniffing is broken.
-  slope_hz, slope_partial_hz: z per Hz of sniff rate in lin and in cov_lin (in-sample)
+  slope_hz, slope_partial_hz: z per sniff/sec of sniff rate in lin and in cov_lin (in-sample)
   r_sniff:          Pearson r between z and sniff rate
 
 Also saves, aligned row for row with the CSV, tuning curves of mean z (raw, and the residual after cov)
-in 1 Hz sniff-rate bins (TUNING_EDGES), and a per-session CSV of sniff rate and its correlation with speed.
+in sniff-rate bins of 1 sniff/sec (TUNING_EDGES), and a per-session CSV of sniff rate and its correlation with speed.
 
 Usage:
     python sniff_rate_model.py [--sessions 9008/x5 ...] [--out DIR] [--workers N]
@@ -47,8 +47,8 @@ import scipy.io
 from cbmcore import Session, epochs, label_epochs, load_events, load_units
 
 EXPERIMENT = 'cbm-odor'
-SNIFF_DIR = 'E:/cbm-odor/sniff/'  # <mouse>/<session>/sniff_params.mat (MATLAB detection)
-OUT_DIR = 'E:/cbm-odor/sniff/'  # sniff_rate_model.csv, sniff_rate_tuning.npz, sniff_rate_sessions.csv
+SNIFF_DIR = 'E:/cbm-odor/output/sniff/'  # <mouse>/<session>/sniff_params.mat (MATLAB detection)
+OUT_DIR = 'E:/cbm-odor/output/sniff/'  # sniff_rate_model.csv, sniff_rate_tuning.npz, sniff_rate_sessions.csv
 REGIONS = ['ob', 'hc']
 BIN_MS = 250
 MAX_FRAME_GAP_MS = 200
@@ -61,7 +61,7 @@ FOLD_BLOCK_S = 30
 N_SHUFFLE = 200
 MIN_SHIFT_S = 30
 SEED = 0
-TUNING_EDGES = np.arange(1.0, 15.0, 1.0)  # Hz
+TUNING_EDGES = np.arange(1.0, 15.0, 1.0)  # sniffs/sec
 MIN_TUNING_BINS = 20  # time bins needed for a tuning-curve point
 
 
@@ -81,7 +81,7 @@ def natural_spline(x, df, knots_from=None):
 
 
 def load_sniff_rate(mouse, session, edges):
-    """Time-weighted mean sniff rate (Hz) per bin, and the fraction of each bin covered by valid intervals."""
+    """Time-weighted mean sniff rate (sniffs/sec) per bin, and the fraction of each bin covered by valid intervals."""
     p = scipy.io.loadmat(os.path.join(SNIFF_DIR, mouse, session, 'sniff_params.mat'))['sniff_params']
     i_locs = p[:, 0].astype(float)
     good = p[:, 2] != 0
