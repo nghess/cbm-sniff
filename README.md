@@ -167,10 +167,10 @@ discriminant reproduces them; the labels are putative.
 
     python mt_classifier.py [--sessions 9000/o2 ...] [--n-random 200]
 
-Its discriminant crashes the `sldata` env, whose `scipy.linalg` is broken. Until that is repaired, run it in base Anaconda
-with cbmcore on the path (`$env:PYTHONPATH = 'd:/code/cbm-core/src'`, then `C:/ProgramData/anaconda3/python.exe mt_classifier.py`).
-`sniff_raster.py` has the same problem through `savgol_filter`: in `sldata` its workers crash and the pool hangs. The
-cause and the fix (`MKL_THREADING_LAYER=TBB`) are in `cbm-qc/CBM_PROJECTS.md` under "Python env".
+Its discriminant (`scipy.linalg`) and `sniff_raster.py`'s `savgol_filter` crashed the `sldata` env until
+`MKL_THREADING_LAYER=TBB` was set in the user environment (Dec 3, 2026); both calls run in `sldata` since. Before then they
+ran in base Anaconda with cbmcore on the path (`$env:PYTHONPATH = 'd:/code/cbm-core/src'`). The cause is in
+`cbm-qc/CBM_PROJECTS.md` under "Python env".
 
 ### Screening OB units (ob)
 
