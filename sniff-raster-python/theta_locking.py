@@ -24,6 +24,8 @@ For every hc unit that phy curation did not label noise this writes one row to O
     pref_phase_deg (circular mean), ppc (pairwise phase consistency, unbiased by spike count),
     rayleigh_p (assumes independent spikes, so it is optimistic for bursty units)
 
+The headstage high-pass's phase lead (16-18 deg at 8 Hz) is removed on load (cbmcore.lfp, phase only; decided Dec 7, 2026), so phases line up with spike and sniff times.
+
 The best channel also carries the unit's own spikes. They can leak into the LFP, but little of a
 spike's power is in THETA_BAND.
 
@@ -48,6 +50,7 @@ import pandas as pd
 from scipy.fft import next_fast_len
 from scipy.signal import butter, find_peaks, hilbert, sosfiltfilt
 
+from cbmcore import lfp as cbm_lfp, paths
 from sniff_locking import skaggs_info
 from spatial_info import SearchFrames
 
@@ -205,6 +208,7 @@ def score_session(args):
         print(f'{mouse}/{session}: no events.csv, so no search epoch, skipping', flush=True)
         return []
     lfp = np.load(lfp_file, mmap_mode='r')
+    cutoffs = cbm_lfp.headstage_cutoffs(paths.Session('cbm-odor', mouse, session))
     frames = SearchFrames(mouse, session)
     spike_times = np.load(os.path.join(ks_dir, 'spike_times.npy')).ravel()
     clusters = np.load(os.path.join(ks_dir, 'spike_clusters.npy')).ravel()
@@ -220,7 +224,7 @@ def score_session(args):
     for _, u in units.iterrows():
         cl, ch = int(u['cluster_id']), int(u['ch'])
         if ch not in cache:
-            starts, durs, peak_phase, th = theta_cycles(np.asarray(lfp[ch]))
+            starts, durs, peak_phase, th = theta_cycles(cbm_lfp.correct_phase(lfp[ch], FS, cutoffs))
             in_search = frames.mask(starts, starts + durs)
             cache[ch] = starts[in_search], durs[in_search], peak_phase, th
         starts, durs, peak_phase, th = cache[ch]

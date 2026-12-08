@@ -7,7 +7,8 @@
 
 Everything is on the 1 ms spike clock (sample i at i ms):
   - sniff: preprocessed/<mouse>/<session>/sniff.npy averaged to 1 kHz, not smoothed, z-scored over the plotted stretch
-  - LFP: <region>_lfp.npy in uV, one channel per region (pick_channel), LFP_BAND band-pass (zero-phase)
+  - LFP: <region>_lfp.npy in uV, one channel per region (pick_channel), LFP_BAND band-pass (zero-phase); the
+    headstage high-pass's phase lead is removed on load (cbmcore.lfp, phase only; decided Dec 7, 2026), so phases line up with spike and sniff times
   - marks: sniff_params.npy of output/sniff_py, kept sniffs only (inhalation onset = thermistor maximum, exhalation
     onset = minimum), ms on the spike clock
 Only stretches wholly in the search epoch are offered by clean_windows.
@@ -17,7 +18,7 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from cbmcore import paths
+from cbmcore import lfp as cbm_lfp, paths
 from scipy.signal import butter, sosfiltfilt, welch
 
 sys.path.insert(0, 'D:/code/cbm-qc')          # qc.sniff_quality, qc.text
@@ -33,7 +34,7 @@ SNIFF_PY = paths.DATA_ROOT / EXPERIMENT / paths.OUTPUT / 'sniff_py'
 LFP_BAND = (1, 100)
 THETA_BAND, DELTA_BAND = (6, 10), (1, 4)
 MIN_CHANNEL_R = 0.8                           # of a region's channel with the region's median
-REGION_COLORS = {'ob': '#937860', 'hc': '#8172B3'}      # as cbm-classify and cbm-direction
+REGION_COLORS = {'ob': '#737373', 'hc': '#8172B3'}      # as cbm-classify and cbm-direction
 REGION_NAMES = {'ob': 'OB LFP', 'hc': 'CA1 LFP'}
 PEAK_COLOR, TROUGH_COLOR = '#C44E52', '#4C72B0'
 
@@ -76,7 +77,7 @@ def load_session(mouse, session, channels=None):
         if ch is None:
             ch = pick_channel(lfp, region, lo, min(hi, lfp.shape[1]))
         out['channel'][region] = ch
-        out['lfp'][region] = _band(np.asarray(lfp[ch], dtype=float) * GAIN, LFP_BAND)
+        out['lfp'][region] = _band(cbm_lfp.corrected(sess, lfp[ch]) * GAIN, LFP_BAND)
     return out
 
 
