@@ -74,8 +74,8 @@ def frame_epochs(ev):
 class SearchFrames:
     """One session's frames, to test whether stretches of time lie wholly in the search epoch."""
 
-    def __init__(self, mouse, session):
-        ev = pd.read_csv(os.path.join(DATA_ROOT, 'events', str(mouse), session, 'events.csv'),
+    def __init__(self, mouse, session, data_root=DATA_ROOT):
+        ev = pd.read_csv(os.path.join(data_root, 'events', str(mouse), session, 'events.csv'),
                          usecols=[TIMESTAMP_COLUMN, *EPOCH_COLUMNS])
         ev['epoch'] = frame_epochs(ev)
         ev = ev.dropna(subset=[TIMESTAMP_COLUMN]).sort_values(TIMESTAMP_COLUMN, kind='stable')
