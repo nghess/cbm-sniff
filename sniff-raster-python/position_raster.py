@@ -87,7 +87,7 @@ def plot_position_raster(fs, cluster, stats='', save_path=None, show=True, show_
     show_peaks: whether to display the peak latency lines in each y bin.
     """
     import matplotlib.pyplot as plt
-    spikes = fs.spike_times[fs.clusters == cluster].astype(float) / 30
+    spikes = fs.spikes(cluster)
     k, lat = fs.sess.unit(spikes)
     panels = [('all flip states', np.ones(fs.sess.locs.size, bool))]
     panels += [(f'flip {s}', fs.sniff_flip == s) for s in FLIP_STATES]

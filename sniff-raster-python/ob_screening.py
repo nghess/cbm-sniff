@@ -49,7 +49,7 @@ Stage B, not glomerular layer. Without depth this can only make units ambiguous.
 screen_label is exclude if any exclude criterion fails, else ambiguous if any ambiguous one does, else include.
 
 Outputs (E:/cbm-odor/output/sniff/):
-  - unit_screening.csv: one row per non-noise OB unit, keyed like the other score CSVs
+  - unit_screening.csv: one row per OB unit (good and mua, flagged common-signal units left out), keyed like the other score CSVs
   - unit_screening_lfp.csv: one row per session and tetrode
   - unit_screening.npz: mean waveforms (uV, 4 wires of the peak tetrode), sniff histograms and LFP
     sniff-triggered averages, for 7b_ob_unit_screening.ipynb
@@ -74,7 +74,7 @@ from scipy.stats import chi2
 from make_hc_lfp import CHANNELS, FS, GAIN, N_CH, raw_file
 from mt_classifier import random_onsets
 from sniff_locking import KS_ROOT, SEED, load_sniffs
-from frames import SearchFrames
+from frames import SearchFrames, has_units, session_units
 
 ROOT = 'E:/cbm-odor/'
 SNIFF_DIR = 'E:/cbm-odor/output/sniff/'
@@ -272,9 +272,10 @@ def lfp_features(mouse, session, locs, shanks, cfg, rng):
 def screen_session(args):
     mouse, session, cfg = args
     ks_dir = os.path.join(KS_ROOT, f'{REGION}-ks', mouse, session)
-    info = pd.read_csv(os.path.join(ks_dir, 'cluster_info.tsv'), sep='\t')
-    info['group'] = info['group'].fillna('')
-    units = info[info['group'] != 'noise']
+    units = session_units(mouse, session, REGION)[0]   # cbmcore.load_units: good and mua, flagged units left out
+    info_file = os.path.join(ks_dir, 'cluster_info.tsv')  # only for Kilosort's ContamPct, where phy wrote the file
+    contam = (pd.read_csv(info_file, sep='\t').set_index('cluster_id')['ContamPct'].to_dict()
+              if os.path.exists(info_file) else {})
     spike_times = np.load(os.path.join(ks_dir, 'spike_times.npy')).ravel().astype(np.int64)
     clusters = np.load(os.path.join(ks_dir, 'spike_clusters.npy')).ravel()
     spike_templates = np.load(os.path.join(ks_dir, 'spike_templates.npy')).ravel()
@@ -315,11 +316,11 @@ def screen_session(args):
         t = samples / 30
         isi = np.diff(t)
         s0 = cfg['stage0']
-        row = dict(mouse=mouse, session=session, region=REGION, cluster=cl, group=u['group'],
-                   ks_ch=int(u['ch']), n_spikes=int(samples.size),
+        row = dict(mouse=mouse, session=session, region=REGION, cluster=cl, group=u['label'],
+                   ks_ch=int(u['best_channel']), n_spikes=int(samples.size),
                    isi_violation=np.mean(isi < s0['refractory_ms']) if isi.size else np.nan,
                    burst_frac=np.mean(isi < g['burst_isi_ms']) if isi.size else np.nan,
-                   ks_contam_pct=u.get('ContamPct', np.nan))
+                   ks_contam_pct=contam.get(cl, np.nan))
         row['isolation_distance'], row['l_ratio'] = isolation(pcf, pc_ind, spike_templates, clusters, cl, s0)
         row['amplitude_drift'], row['presence'] = amplitude_drift(t, amps[mine][np.argsort(spike_times[mine])],
                                                                   t_span, s0)
@@ -473,7 +474,7 @@ def main():
 
     files = sorted(glob.glob(os.path.join(SNIFF_DIR, '*', '*', 'sniff_params.mat')))
     sessions = ['/'.join(os.path.normpath(f).split(os.sep)[-3:-1]) for f in files]
-    sessions = [s for s in sessions if os.path.exists(os.path.join(KS_ROOT, f'{REGION}-ks', s, 'cluster_info.tsv'))]
+    sessions = [s for s in sessions if has_units(*s.split('/'), REGION)]
     if args.sessions:
         want = {s.replace('\\', '/').strip('/') for s in args.sessions}
         sessions = [s for s in sessions if s in want]

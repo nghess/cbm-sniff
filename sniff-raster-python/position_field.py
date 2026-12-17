@@ -21,6 +21,7 @@ from matplotlib.colors import ListedColormap
 from scipy.ndimage import gaussian_filter1d
 
 import position_locking as pl
+from frames import session_units
 from position_raster import MIN_SPIKES_PEAK
 from sniff_locking import FIELD_BWIDTH, FIELD_FREQ_EDGES, FS, WINDOW_MS, sniff_field
 
@@ -41,13 +42,13 @@ class FieldSession:
 
     def __init__(self, mouse, session, epoch=EPOCH, region='ob'):
         self.mouse, self.session, self.epoch, self.region = str(mouse), session, epoch, region
-        _, self.spike_times, self.clusters = pl.load_units(self.mouse, session, region)
-        self.sess = pl.Session(self.mouse, session, last_ms=(int(self.spike_times[-1]) + 15) // 30,
-                               n_shuffle=0, epoch=epoch)
+        units, spike_ms, last = session_units(self.mouse, session, region)
+        self.spike_ms = dict(zip(units['cluster_id'], spike_ms))
+        self.sess = pl.Session(self.mouse, session, last_ms=last, n_shuffle=0, epoch=epoch)
         self.sniff_bin = self.sess.pos_bins[self.sess.pos]  # ix * ny + iy
 
     def spikes(self, cluster):
-        return self.spike_times[self.clusters == cluster].astype(float) / 30
+        return self.spike_ms[cluster]
 
 
 def deflections(fsess, spikes):

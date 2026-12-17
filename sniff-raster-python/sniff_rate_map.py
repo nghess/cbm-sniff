@@ -9,11 +9,12 @@ map (sniffs/sec in the same bin) gives spikes per sniff, which removes that:
     sniff rate f_i = sniffs_i / occ_i                 (sniffs/sec)
     per sniff  s_i = r_i / f_i = spikes_i / sniffs_i  (spikes per sniff)
 
-Binning, frames, epochs and the spike-to-frame alignment are those of frames.py (cluster-viewer's grid) (the cluster-viewer
-settings: 129 px bins over the fixed arena, spikes and sniffs take the bin of their nearest tracked
-frame, restricted to the tracked window). Sniffs are the good inhalations of sniff_params.mat
+Bins, occupancy and the spike-to-frame alignment are cbmcore's place maps (cbmcore.place.PlaceMaps, since Dec 16,
+2026: 129 px bins over arena.PLACE_BOX, each frame weighted by its own interval, spikes and sniffs in the bin of their
+nearest frame within the tracked window; until then frames.Session's copy, over the whole camera frame with one median
+frame interval). Epochs are cbmcore.label_epochs. Sniffs are the good inhalations of sniff_params.mat
 (sniff_locking.load_sniffs), each counted in the bin of the nose at its inhalation. Both maps use the
-same bins: occupancy >= frames.MIN_OCCUPANCY_S and >= MIN_SNIFFS_PER_BIN sniffs. Maps are not
+same bins: occupancy >= place.MIN_OCCUPANCY_S and >= MIN_SNIFFS_PER_BIN sniffs. Maps are not
 smoothed.
 
 Scores per unit and epoch (search / retrieval), both Skaggs information in bits/spike:
@@ -22,14 +23,15 @@ Scores per unit and epoch (search / retrieval), both Skaggs information in bits/
   - si_sniff: the same with sniffs as the occupancy, p_i = fraction of sniffs, r_i = spikes / sniff,
     i.e. the KL divergence of the spikes' spatial distribution from the sniffs'.
   - si_*_z, si_*_p: against N_SHUFFLE circular shifts of the spikes' frame indices within the epoch's
-    tracked frames (as frames.Session.epoch_si); the trajectory and the sniffs stay put, so both
-    nulls come from the same shifts.
+    frames (as PlaceMaps.shuffle_si); the trajectory and the sniffs stay put, so both nulls come from the
+    same shifts.
   - r_rate_sniff: Pearson r across bins between the rate map and the sniff-rate map (how much the rate
     map follows sniffing); r_rate_per_sniff: between the rate map and the spikes-per-sniff map.
 Per session and epoch, si_sniffing (bits/sniff) is the KL divergence of the sniffs' spatial distribution
 from occupancy: how unevenly sniff rate is spread over the arena.
 
-Units under frames.MIN_SPIKES whole-session spikes keep their row with NaN scores.
+Units are cbmcore.load_units's (good and mua, units flagged as a common signal left out; bad sessions skipped). Units
+under MIN_SPIKES whole-session spikes keep their row with NaN scores.
 
 Usage:
     python sniff_rate_map.py [--sessions 9000/o2 ...] [--regions ob hc] [--n-shuffle 500] [--out FILE]
@@ -43,52 +45,49 @@ from multiprocessing import Pool
 import numpy as np
 import pandas as pd
 
-import frames as si
+from cbmcore import label_epochs, load_events, paths
+from cbmcore.place import MIN_OCCUPANCY_S, PlaceMaps, skaggs_si
+from frames import EPOCH_OUTPUTS, session_units
 from sniff_locking import SNIFF_DIR, load_sniffs
 
 OUT_FILE = 'E:/cbm-odor/output/sniff/sniff_rate_map.csv'  # one file per epoch: <out>_<epoch>.csv
-EPOCHS = list(si.EPOCH_OUTPUTS)
+EPOCHS = list(EPOCH_OUTPUTS)
+REGIONS = ['ob', 'hc']
+MIN_SPIKES = 250
 MIN_SNIFFS_PER_BIN = 10
 N_SHUFFLE = 500
+SEED = 0
 
 
-class MapSession(si.Session):
-    """frames.Session plus the session's sniffs, each with its nearest tracked frame."""
+class MapSession:
+    """One session's place maps (cbmcore PlaceMaps on the nose) with its sniffs, by epoch."""
 
     def __init__(self, mouse, session):
         self.mouse, self.session = str(mouse), session
-        super().__init__(os.path.join(si.DATA_ROOT, 'events', self.mouse, session, 'events.csv'))
+        self.sess = paths.Session('cbm-odor', self.mouse, session)
+        ev = load_events(self.sess)
+        epoch = label_epochs(ev)
+        self.pm = PlaceMaps(ev['timestamp_ms'], ev['nose_x'], ev['nose_y'])
+        self.frame_ms, self.frame_bin, self.n_bins, self.shape = self.pm.frame_ms, self.pm.frame_bin, self.pm.n_bins, self.pm.shape
         locs, _ = load_sniffs(os.path.join(SNIFF_DIR, self.mouse, session, 'sniff_params.mat'))
-        locs = locs[(locs >= self.frame_ms[0]) & (locs <= self.frame_ms[-1])]
-        self.sniff_frame = si.nearest_frame(locs, self.frame_ms)
-        x_edges, y_edges = si.make_bin_edges(si.ARENA_X_RANGE_PX, si.ARENA_Y_RANGE_PX, si.BIN_SIZE_PX)
-        self.x_edges, self.y_edges = x_edges, y_edges
-        self.shape = (len(x_edges) - 1, len(y_edges) - 1)  # flat index is ix * ny + iy
 
-        self.frames, self.occ_s, self.n_sniffs, self.valid = {}, {}, {}, {}
-        for epoch in EPOCHS:
-            frames = self.epoch_frames[epoch]
-            in_epoch = np.zeros(self.frame_ms.size, bool)
-            in_epoch[frames] = True
-            occ = self.occupancy(self.frame_bin[frames])[0]
-            sb = self.frame_bin[self.sniff_frame[in_epoch[self.sniff_frame]]]
-            n_sniffs = np.bincount(sb[sb >= 0], minlength=self.n_bins)
-            self.frames[epoch], self.occ_s[epoch], self.n_sniffs[epoch] = frames, occ, n_sniffs
-            self.valid[epoch] = (occ >= si.MIN_OCCUPANCY_S) & (n_sniffs >= MIN_SNIFFS_PER_BIN)
+        self.mask, self.frames, self.occ_s, self.n_sniffs, self.valid = {}, {}, {}, {}, {}
+        for name in EPOCHS:
+            mask = epoch == EPOCH_OUTPUTS[name]
+            occ = self.pm.occupancy(mask)
+            n_sniffs = self.pm.spike_counts(locs, mask)  # each sniff in the bin of its nearest frame, as spikes
+            self.mask[name], self.frames[name] = mask, np.flatnonzero(mask)
+            self.occ_s[name], self.n_sniffs[name] = occ, n_sniffs
+            self.valid[name] = (occ >= MIN_OCCUPANCY_S) & (n_sniffs >= MIN_SNIFFS_PER_BIN)
 
     def spike_frames(self, spikes_ms, epoch):
         """Index into self.frames[epoch] of each spike whose nearest frame is in the epoch."""
-        frames = self.frames[epoch]
-        fi = si.nearest_frame(spikes_ms, self.frame_ms)
-        j = np.searchsorted(frames, fi)
-        j = np.minimum(j, frames.size - 1)
-        return j[frames[j] == fi]
+        return np.searchsorted(self.frames[epoch], self.pm.spike_frames(spikes_ms, self.mask[epoch]))
 
     def maps(self, spikes_ms, epoch):
         """Flat maps (NaN outside the epoch's valid bins): spikes, occupancy (s), sniffs, rate (spikes/sec),
         sniff rate (sniffs/sec) and spikes per sniff."""
-        b = self.frame_bin[self.frames[epoch][self.spike_frames(spikes_ms, epoch)]]
-        spikes = np.bincount(b[b >= 0], minlength=self.n_bins).astype(float)
+        spikes = self.pm.spike_counts(spikes_ms, self.mask[epoch]).astype(float)
         occ, n_sniffs, valid = self.occ_s[epoch], self.n_sniffs[epoch].astype(float), self.valid[epoch]
         out = dict(spikes=spikes, occ_s=occ.copy(), sniffs=n_sniffs.copy())
         with np.errstate(divide='ignore', invalid='ignore'):
@@ -103,7 +102,7 @@ class MapSession(si.Session):
         occ, n = self.occ_s[epoch][valid], self.n_sniffs[epoch][valid].astype(float)
         if n.sum() == 0:
             return np.nan
-        return si.skaggs_si(n / occ, occ / occ.sum())
+        return skaggs_si(n / occ, occ / occ.sum())
 
     def score(self, spikes_ms, epoch, n_perm, rng):
         """si_rate and si_sniff with their shuffle z and p, and the map correlations."""
@@ -116,9 +115,9 @@ class MapSession(si.Session):
         j = self.spike_frames(spikes_ms, epoch)
 
         def both(jj):
-            b = remap[bins[jj]]  # bins[jj] == -1 (outside the arena) maps to remap[-1] == -1
+            b = remap[bins[jj]]  # bins[jj] == -1 (untracked or outside the box) maps to remap[-1] == -1
             c = np.bincount(b[b >= 0], minlength=valid.sum())
-            return si.skaggs_si(c / occ, p_occ), si.skaggs_si(c / n_sniffs, p_sniff)
+            return skaggs_si(c / occ, p_occ), skaggs_si(c / n_sniffs, p_sniff)
 
         out = dict(n_spikes_epoch=j.size)
         if j.size == 0 or valid.sum() < 2:
@@ -138,7 +137,17 @@ class MapSession(si.Session):
 
     def grid(self, flat):
         """(ny, nx) image of a flat map, arena y down the rows and x across the columns."""
-        return flat.reshape(self.shape).T
+        return self.pm.grid(flat).T
+
+    @property
+    def extent(self):
+        """imshow extent of grid(): x across, y down."""
+        return (self.pm.x_edges[0], self.pm.x_edges[-1], self.pm.y_edges[-1], self.pm.y_edges[0])
+
+    def spikes(self, region, cluster):
+        """Spike times (ms) of one unit (cbmcore.load_units, as score_region)."""
+        units, spike_ms = session_units(self.mouse, self.session, region)[:2]
+        return spike_ms[int(np.flatnonzero(units['cluster_id'].to_numpy() == cluster)[0])]
 
 
 def plot_maps(ms, spikes_ms, epoch='search', title='', save_path=None, show=True):
@@ -147,7 +156,7 @@ def plot_maps(ms, spikes_ms, epoch='search', title='', save_path=None, show=True
     sniffs) are grey. Returns the flat maps (see MapSession.maps)."""
     import matplotlib.pyplot as plt
     m = ms.maps(spikes_ms, epoch)
-    extent = (*si.ARENA_X_RANGE_PX, si.ARENA_Y_RANGE_PX[1], si.ARENA_Y_RANGE_PX[0])
+    extent = ms.extent
     fig, axes = plt.subplots(1, 4, figsize=(13, 5.2), gridspec_kw=dict(width_ratios=[1, 1, 1, 1.6]))
     cmap = plt.get_cmap('viridis').with_extremes(bad='0.85')
     panels = [('rate', 'rate', 'spikes/sec'), ('sniff_rate', 'sniff rate', 'sniffs/sec'),
@@ -185,29 +194,24 @@ def plot_maps(ms, spikes_ms, epoch='search', title='', save_path=None, show=True
 
 def score_region(args):
     mouse, session, region, n_perm = args
-    ks_dir = os.path.join(si.DATA_ROOT, f'{region}-ks', mouse, session)
-    if not (os.path.exists(os.path.join(ks_dir, 'cluster_info.tsv'))
-            and os.path.exists(os.path.join(si.DATA_ROOT, 'events', mouse, session, 'events.csv'))):
+    loaded = session_units(mouse, session, region)
+    if loaded is None or not paths.Session('cbm-odor', mouse, session).events_file.exists():
         return {}
+    units, spike_ms, _ = loaded
     ms = MapSession(mouse, session)
-    spike_times = np.load(os.path.join(ks_dir, 'spike_times.npy')).ravel()
-    clusters = np.load(os.path.join(ks_dir, 'spike_clusters.npy')).ravel()
-    info = pd.read_csv(os.path.join(ks_dir, 'cluster_info.tsv'), sep='\t')
-    info['group'] = info['group'].fillna('')
     rows = {epoch: [] for epoch in EPOCHS}
     sniffing = {epoch: ms.sniffing_info(epoch) for epoch in EPOCHS}
-    for _, u in info[info['group'] != 'noise'].iterrows():
+    for (_, u), spikes in zip(units.iterrows(), spike_ms):
         cl = int(u['cluster_id'])
-        spikes = spike_times[clusters == cl].astype(float) / si.FS_KHZ
         n_spikes = spikes.size
         spikes = spikes[(spikes >= ms.frame_ms[0]) & (spikes <= ms.frame_ms[-1])]
         for epoch in EPOCHS:
-            row = dict(mouse=mouse, session=session, region=region, cluster=cl, group=u['group'],
+            row = dict(mouse=mouse, session=session, region=region, cluster=cl, group=u['label'],
                        n_spikes=n_spikes, n_bins_valid=int(ms.valid[epoch].sum()),
                        n_sniffs_epoch=int(ms.n_sniffs[epoch][ms.valid[epoch]].sum()),
                        si_sniffing=sniffing[epoch])
-            if n_spikes >= si.MIN_SPIKES and spikes.size:
-                rng = np.random.default_rng([si.SEED, zlib.crc32(f'{mouse}/{session}/{region}/{cl}/{epoch}'.encode())])
+            if n_spikes >= MIN_SPIKES and spikes.size:
+                rng = np.random.default_rng([SEED, zlib.crc32(f'{mouse}/{session}/{region}/{cl}/{epoch}'.encode())])
                 row.update(ms.score(spikes, epoch, n_perm, rng))
             rows[epoch].append(row)
     return rows
@@ -216,7 +220,7 @@ def score_region(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--sessions', nargs='*', help='only these <mouse>/<session> (default: all saved sessions)')
-    ap.add_argument('--regions', nargs='*', default=si.REGIONS)
+    ap.add_argument('--regions', nargs='*', default=REGIONS)
     ap.add_argument('--n-shuffle', type=int, default=N_SHUFFLE)
     ap.add_argument('--out', default=OUT_FILE)
     ap.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 2) - 2))

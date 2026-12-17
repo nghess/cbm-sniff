@@ -42,14 +42,15 @@ from multiprocessing import Pool
 import numpy as np
 import pandas as pd
 
-from sniff_locking import SNIFF_DIR, KS_ROOT, WINDOW_MS, SEED, load_sniffs, assign_spikes
-from frames import EPOCH_COLUMNS, EPOCH_OUTPUTS, frame_epochs
+from cbmcore import arena
+from cbmcore.place import nearest_frame
+from sniff_locking import SNIFF_DIR, WINDOW_MS, SEED, load_sniffs, assign_spikes
+from frames import EPOCH_COLUMNS, EPOCH_OUTPUTS, frame_epochs, session_units
 
 EVENTS_DIR = 'E:/cbm-odor/events/'  # <mouse>/<session>/events.csv
 OUT_FILE = 'E:/cbm-odor/output/sniff/position_locking.csv'
-ARENA_X_RANGE_PX = (0, 888)
-ARENA_Y_RANGE_PX = (0, 1968)
-POS_BIN_PX = 296  # 3 x 7 bins; coarser than frames.py's grid so each bin has enough sniffs
+ARENA_X_RANGE_PX, ARENA_Y_RANGE_PX = arena.FRAME_BOX  # the full 888 x 1968 px camera frame
+POS_BIN_PX = 296  # 3 x 7 bins; coarser than place maps' 129 px so each bin has enough sniffs
 LAT_BIN_MS = 10
 N_FREQ = 5
 MIN_SNIFFS_PER_BIN = 100
@@ -63,9 +64,8 @@ N_ITER_AFFINE = 200
 
 
 def pos_edges():
-    def edges(lo, hi):
-        return np.linspace(lo, hi, max(1, round((hi - lo) / POS_BIN_PX)) + 1)
-    return edges(*ARENA_X_RANGE_PX), edges(*ARENA_Y_RANGE_PX)
+    """The 3 x 7 position bins over the camera frame (cbmcore.arena.bin_edges)."""
+    return arena.bin_edges(POS_BIN_PX, arena.FRAME_BOX)
 
 
 class Session:
@@ -77,28 +77,20 @@ class Session:
         locs, durs = load_sniffs(os.path.join(SNIFF_DIR, mouse, session, 'sniff_params.mat'))
         ev = pd.read_csv(os.path.join(EVENTS_DIR, mouse, session, 'events.csv'),
                          usecols=['timestamp_ms', 'nose_x', 'nose_y', *EPOCH_COLUMNS]).sort_values('timestamp_ms')
-        # epochs come from the full event stream, before untracked frames are dropped (as in frames.Session)
+        # epochs come from the full event stream, before untracked frames are dropped
         ev['epoch'] = frame_epochs(ev)
         ev = ev.dropna(subset=['timestamp_ms', 'nose_x', 'nose_y'])
         frame_ms = ev['timestamp_ms'].to_numpy(float)
         frame_epoch = ev['epoch'].to_numpy()
 
-        def nearest(t):
-            i = np.clip(np.searchsorted(frame_ms, t), 1, len(frame_ms) - 1)
-            return np.where(np.abs(t - frame_ms[i - 1]) < np.abs(t - frame_ms[i]), i - 1, i)
-
-        idx = nearest(locs)
-        x, y = ev['nose_x'].to_numpy(float)[idx], ev['nose_y'].to_numpy(float)[idx]
+        idx = nearest_frame(locs, frame_ms)
         xe, ye = pos_edges()
-        ix = np.searchsorted(xe, x, side='right') - 1
-        iy = np.searchsorted(ye, y, side='right') - 1
         self.nx, self.ny = len(xe) - 1, len(ye) - 1
-        ok = ((np.abs(frame_ms[idx] - locs) <= MAX_FRAME_GAP_MS) & (locs < last_ms)
-              & (ix >= 0) & (ix < self.nx) & (iy >= 0) & (iy < self.ny))
+        pos = arena.bin_index(ev['nose_x'].to_numpy(float)[idx], ev['nose_y'].to_numpy(float)[idx], xe, ye)
+        ok = (np.abs(frame_ms[idx] - locs) <= MAX_FRAME_GAP_MS) & (locs < last_ms) & (pos >= 0)
         if epoch is not None:
-            end_idx = nearest(locs + np.minimum(durs, WINDOW_MS))
+            end_idx = nearest_frame(locs + np.minimum(durs, WINDOW_MS), frame_ms)
             ok &= (frame_epoch[idx] == EPOCH_OUTPUTS[epoch]) & (frame_epoch[end_idx] == EPOCH_OUTPUTS[epoch])
-        pos = ix * self.ny + iy
 
         counts = np.bincount(pos[ok], minlength=self.nx * self.ny)
         self.pos_bins = np.flatnonzero(counts >= MIN_SNIFFS_PER_BIN)  # arena bins kept
@@ -223,29 +215,16 @@ def score_unit(sess, spikes_ms, chunk=50):
     return out
 
 
-def load_units(mouse, session, region):
-    ks_dir = os.path.join(KS_ROOT, f'{region}-ks', mouse, session)
-    info = pd.read_csv(os.path.join(ks_dir, 'cluster_info.tsv'), sep='\t')
-    info['group'] = info['group'].fillna('')
-    spike_times = np.load(os.path.join(ks_dir, 'spike_times.npy')).ravel()
-    clusters = np.load(os.path.join(ks_dir, 'spike_clusters.npy')).ravel()
-    return info[info['group'] != 'noise'], spike_times, clusters
-
-
 def score_region(args):
     mouse, session, region, n_shuffle, epoch = args
-    ks_dir = os.path.join(KS_ROOT, f'{region}-ks', mouse, session)
-    if not (os.path.exists(os.path.join(ks_dir, 'cluster_info.tsv'))
-            and os.path.exists(os.path.join(EVENTS_DIR, mouse, session, 'events.csv'))):
+    loaded = session_units(mouse, session, region)
+    if loaded is None or not os.path.exists(os.path.join(EVENTS_DIR, mouse, session, 'events.csv')):
         return []
-    units, spike_times, clusters = load_units(mouse, session, region)
-    last = (int(spike_times[-1]) + 15) // 30  # as in sniff_locking.py
+    units, spike_ms, last = loaded
     sess = Session(mouse, session, last_ms=last, n_shuffle=n_shuffle, epoch=epoch)
     rows = []
-    for _, u in units.iterrows():
-        cl = int(u['cluster_id'])
-        spikes = spike_times[clusters == cl].astype(float) / 30
-        row = dict(mouse=mouse, session=session, region=region, cluster=cl, group=u['group'],
+    for (_, u), spikes in zip(units.iterrows(), spike_ms):
+        row = dict(mouse=mouse, session=session, region=region, cluster=int(u['cluster_id']), group=u['label'],
                    n_spikes=spikes.size, n_sniffs=sess.locs.size, n_pos_bins=sess.n_pos)
         if sess.n_pos >= 2:
             row.update(score_unit(sess, spikes))

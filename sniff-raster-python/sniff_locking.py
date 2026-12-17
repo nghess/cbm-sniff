@@ -1,6 +1,6 @@
 """Score how sniff-locked each cluster is.
 
-For every unit that phy curation did not label noise, in every session with saved sniffs
+For every unit (good and mua, units flagged as a common signal left out: frames.session_units), in every session with saved sniffs
 (sniff_params.mat from the MATLAB detection, else sniff_params.npy from the Python port, the only
 one for cbm-vision), this computes:
 
@@ -29,8 +29,8 @@ Outputs:
     when --stats is not given);
   - with --stats (Dec 9, 2026), the per-unit table E:/<experiment>/<region>-stats/<mouse>/<session>/
     sniff_locking.csv, keyed by unit_id (the phy cluster id), as cbm-ssi's ssi.csv: unit_id, label
-    and the scores below. Bad sessions (EXCLUDE) are left out. Every non-noise unit gets a row,
-    flagged common-signal units too: readers drop them (cbmcore.units.dropped_units). Readers check
+    and the scores below. Bad sessions (EXCLUDE) are left out. Every unit gets a row; flagged common-signal units have
+    none since Dec 16, 2026 (before, they had rows and readers dropped them). Readers check
     n_spikes against the sorting; rerun after re-curating a session.
 
 Columns: n_spikes (whole recording), n_spikes_in_window and n_sniffs (search sniffs scored),
@@ -54,7 +54,7 @@ import scipy.io
 from scipy.ndimage import gaussian_filter
 
 from cbmcore import outputs, paths
-from frames import SearchFrames
+from frames import SearchFrames, session_units
 
 SNIFF_DIR = 'E:/cbm-odor/output/sniff/'  # <mouse>/<session>/sniff_params.mat
 KS_ROOT = 'E:/cbm-odor/'  # phy-curated spikes in <region>-ks/<mouse>/<session>/
@@ -170,22 +170,16 @@ def sniff_field(spikes, locs, durs, window=WINDOW_MS, bwidth=FIELD_BWIDTH, ifbin
 
 
 def score_region(args):
-    """Score every non-noise unit of one session/region."""
+    """Score every unit of one session/region (frames.session_units)."""
     experiment, mouse, session, region, n_shuffle, bin_ms = args
     root = os.path.join(str(paths.DATA_ROOT), experiment)
-    ks_dir = os.path.join(root, f'{region}-ks', mouse, session)
-    info_file = os.path.join(ks_dir, 'cluster_info.tsv')
-    if not os.path.exists(info_file):
+    loaded = session_units(mouse, session, region, experiment)
+    if loaded is None:
         return []
+    units, spike_ms, last = loaded
     all_locs, all_durs = load_sniffs(sniff_file(experiment, mouse, session))
-    spike_times = np.load(os.path.join(ks_dir, 'spike_times.npy')).ravel()
-    clusters = np.load(os.path.join(ks_dir, 'spike_clusters.npy')).ravel()
-    info = pd.read_csv(info_file, sep='\t')
-    info['group'] = info['group'].fillna('')
-    units = info[info['group'] != 'noise']
 
-    # as in sniff_raster.m: only sniffs before the last spike (MATLAB's uint64 division rounds)
-    last = (int(spike_times[-1]) + 15) // 30
+    # as in sniff_raster.m: only sniffs before the last spike
     locs, durs = all_locs[all_locs < last], all_durs[all_locs < last]
     in_search = SearchFrames(mouse, session, data_root=root).mask(locs, locs + np.minimum(durs, WINDOW_MS))
     locs, durs = locs[in_search], durs[in_search]
@@ -194,13 +188,12 @@ def score_region(args):
     occ = occupancy(env, edges)
 
     rows = []
-    for _, u in units.iterrows():
+    for (_, u), spikes in zip(units.iterrows(), spike_ms):
         cl = int(u['cluster_id'])
-        spikes = spike_times[clusters == cl].astype(float) / 30
         k, lat = assign_spikes(spikes, locs, env)
         counts = np.bincount(np.minimum((lat // bin_ms).astype(int), len(edges) - 2), minlength=len(edges) - 1)
         rate = 1e3 * counts.sum() / occ.sum()  # spikes/sec within the envelope
-        row = dict(mouse=mouse, session=session, region=region, cluster=cl, group=u['group'],
+        row = dict(mouse=mouse, session=session, region=region, cluster=cl, group=u['label'],
                    n_spikes=spikes.size, n_spikes_in_window=int(counts.sum()), n_sniffs=locs.size,
                    rate_in_window_hz=rate)
         if counts.sum() > 0:

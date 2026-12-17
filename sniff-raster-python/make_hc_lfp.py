@@ -78,7 +78,7 @@ def main():
     ap.add_argument('--redo', action='store_true')
     ap.add_argument('--workers', type=int, default=2, help='keep low: this is limited by disk reads')
     args = ap.parse_args()
-    files = glob.glob(os.path.join(ROOT, f'{args.region}-ks', '*', '*', 'cluster_info.tsv'))
+    files = glob.glob(os.path.join(ROOT, f'{args.region}-ks', '*', '*', 'spike_times.npy'))
     sessions = sorted('/'.join(os.path.normpath(f).split(os.sep)[-3:-1]) for f in files)
     if args.sessions:
         want = {s.replace('\\', '/').strip('/') for s in args.sessions}

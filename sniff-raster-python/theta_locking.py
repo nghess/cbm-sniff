@@ -1,6 +1,6 @@
 """Theta locking of hippocampal units, scored and plotted like sniff locking.
 
-Theta comes from each unit's best channel (the `ch` column of cluster_info.tsv) in
+Theta comes from each unit's best channel (cbmcore.load_units's best_channel, phy's `ch`) in
 preprocessed/<mouse>/<session>/hc_lfp.npy (made by make_hc_lfp.py; lfp.npy has no LFP in it). The
 channel is bandpassed to THETA_BAND (zero-phase), and its troughs and peaks are found. A theta cycle
 runs from one trough to the next, the same way a sniff runs from one inhalation to the next.
@@ -13,7 +13,7 @@ where on average).
 
 Only theta cycles wholly in the search epoch are scored (frames.SearchFrames).
 
-For every hc unit that phy curation did not label noise this writes one row to OUT_DIR/theta_locking.csv:
+For every hc unit (good and mua, units flagged as a common signal left out: frames.session_units) this writes one row to OUT_DIR/theta_locking.csv:
   - channel, n_cycles, theta_hz (median kept-cycle frequency), peak_phase_deg, n_spikes_in_cycles,
     rate_in_cycles_hz
   - info_bits_per_spike: Skaggs information between spiking and theta phase (N_BINS bins; every
@@ -52,7 +52,7 @@ from scipy.signal import butter, find_peaks, hilbert, sosfiltfilt
 
 from cbmcore import lfp as cbm_lfp, paths
 from sniff_locking import skaggs_info
-from frames import SearchFrames
+from frames import SearchFrames, session_units
 
 ROOT = 'E:/cbm-odor/'
 OUT_DIR = 'E:/cbm-odor/output/theta/'
@@ -199,7 +199,6 @@ def plot_unit(spikes, starts, durs, ph, th, s, titl):
 
 def score_session(args):
     mouse, session, n_shuffle, out_dir, figures = args
-    ks_dir = os.path.join(ROOT, 'hc-ks', mouse, session)
     lfp_file = os.path.join(ROOT, 'preprocessed', mouse, session, 'hc_lfp.npy')
     if not os.path.exists(lfp_file):
         print(f'{mouse}/{session}: no hc_lfp.npy, skipping', flush=True)
@@ -210,28 +209,27 @@ def score_session(args):
     lfp = np.load(lfp_file, mmap_mode='r')
     cutoffs = cbm_lfp.headstage_cutoffs(paths.Session('cbm-odor', mouse, session))
     frames = SearchFrames(mouse, session)
-    spike_times = np.load(os.path.join(ks_dir, 'spike_times.npy')).ravel()
-    clusters = np.load(os.path.join(ks_dir, 'spike_clusters.npy')).ravel()
-    info = pd.read_csv(os.path.join(ks_dir, 'cluster_info.tsv'), sep='\t')
-    info['group'] = info['group'].fillna('')
-    units = info[info['group'] != 'noise']
+    loaded = session_units(mouse, session, 'hc')
+    if loaded is None:
+        print(f'{mouse}-{session}: bad session or no hc sorting, skipping', flush=True)
+        return []
+    units, spike_ms, _ = loaded
     save_dir = os.path.join(out_dir, 'png', mouse, session)
     if figures:
         os.makedirs(save_dir, exist_ok=True)
 
     cache = {}
     rows = []
-    for _, u in units.iterrows():
-        cl, ch = int(u['cluster_id']), int(u['ch'])
+    for (_, u), spikes in zip(units.iterrows(), spike_ms):
+        cl, ch = int(u['cluster_id']), int(u['best_channel'])
         if ch not in cache:
             starts, durs, peak_phase, th = theta_cycles(cbm_lfp.correct_phase(lfp[ch], FS, cutoffs))
             in_search = frames.mask(starts, starts + durs)
             cache[ch] = starts[in_search], durs[in_search], peak_phase, th
         starts, durs, peak_phase, th = cache[ch]
-        spikes = np.sort(spike_times[clusters == cl]).astype(float) / 30
         rng = np.random.default_rng([SEED, zlib.crc32(f'{mouse}/{session}/hc/{cl}'.encode())])
         s, ph = score_unit(spikes, starts, durs, rng, n_shuffle)
-        rows.append(dict(mouse=mouse, session=session, region='hc', cluster=cl, group=u['group'], channel=ch,
+        rows.append(dict(mouse=mouse, session=session, region='hc', cluster=cl, group=u['label'], channel=ch,
                          n_spikes=len(spikes), n_cycles=len(starts),
                          theta_hz=FS / np.median(durs), peak_phase_deg=peak_phase, **s))
         if figures:
@@ -251,7 +249,7 @@ def main():
     ap.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 2) - 2))
     args = ap.parse_args()
 
-    files = glob.glob(os.path.join(ROOT, 'hc-ks', '*', '*', 'cluster_info.tsv'))
+    files = glob.glob(os.path.join(ROOT, 'hc-ks', '*', '*', 'spike_times.npy'))
     sessions = sorted('/'.join(os.path.normpath(f).split(os.sep)[-3:-1]) for f in files)
     if args.sessions:
         want = {s.replace('\\', '/').strip('/') for s in args.sessions}

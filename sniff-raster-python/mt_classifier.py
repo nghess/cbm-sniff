@@ -49,8 +49,8 @@ from scipy.optimize import brentq
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.model_selection import LeaveOneOut, cross_val_predict
 
-from sniff_locking import KS_ROOT, SEED, load_sniffs
-from frames import SearchFrames
+from sniff_locking import SEED, load_sniffs
+from frames import SearchFrames, session_units
 
 SNIFF_DIR = 'E:/cbm-odor/output/sniff/'  # <mouse>/<session>/sniff_params.mat
 OUT_FILE = 'E:/cbm-odor/output/sniff/mt_cell_inventory.csv'
@@ -92,21 +92,15 @@ def random_onsets(locs, durs, rng):
 
 
 def score_session(args):
-    """Histograms, locking statistics and phase of every non-noise OB unit of one session."""
+    """Histograms, locking statistics and phase of every OB unit of one session (frames.session_units)."""
     mouse, session, n_random = args
-    ks_dir = os.path.join(KS_ROOT, f'{REGION}-ks', mouse, session)
-    info_file = os.path.join(ks_dir, 'cluster_info.tsv')
-    if not os.path.exists(info_file):
+    loaded = session_units(mouse, session, REGION)
+    if loaded is None:
         return [], []
+    units, spike_ms, last = loaded
     all_locs, all_durs = load_sniffs(os.path.join(SNIFF_DIR, mouse, session, 'sniff_params.mat'))
-    spike_times = np.load(os.path.join(ks_dir, 'spike_times.npy')).ravel()
-    clusters = np.load(os.path.join(ks_dir, 'spike_clusters.npy')).ravel()
-    info = pd.read_csv(info_file, sep='\t')
-    info['group'] = info['group'].fillna('')
-    units = info[info['group'] != 'noise']
 
     # as in sniff_locking.py: only sniffs before the last spike
-    last = (int(spike_times[-1]) + 15) // 30
     locs, durs = all_locs[all_locs < last], all_durs[all_locs < last]
     frames = SearchFrames(mouse, session)
     sel = (durs >= DUR_RANGE[0]) & (durs <= DUR_RANGE[1]) & frames.mask(locs, locs + WINDOW_MS)
@@ -124,9 +118,8 @@ def score_session(args):
 
     rows, hists = [], []
     to_hz = 1e3 / BIN_MS
-    for _, u in units.iterrows():
+    for (_, u), spikes in zip(units.iterrows(), spike_ms):
         cl = int(u['cluster_id'])
-        spikes = np.sort(spike_times[clusters == cl].astype(float) / 30)
         counts = per_sniff_counts(spikes, on)
         hist = counts.sum(0) / on.size * to_hz
         phase, r = resultant(spikes, on, dur)
@@ -138,7 +131,7 @@ def score_session(args):
             if i == 0:
                 hist_rand = r_hist
         rows.append(dict(
-            mouse=mouse, session=session, region=REGION, cluster=cl, group=u['group'],
+            mouse=mouse, session=session, region=REGION, cluster=cl, group=u['label'],
             n_sniffs_used=on.size, n_spikes_used=int(counts.sum()), rate_hz=hist.mean(),
             peak_latency_ms=LATENCY_MS[np.argmax(hist)], peak_rate_hz=hist.max(),
             pref_phase_rad=phase, resultant_length=r,

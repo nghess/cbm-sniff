@@ -1,7 +1,7 @@
 """Python port of sniff-raster-matlab/sniff_raster.m.
 
-For every unit that phy curation did not label noise, in every session with saved
-sniff_params, this makes the same two figures as the MATLAB script, from the sniffs wholly in the search epoch:
+For every unit (good and mua, units flagged as a common signal left out: frames.session_units), in every session
+with saved sniff_params, this makes the same two figures as the MATLAB script, from the sniffs wholly in the search epoch:
 
   - '<region> cl <id> SnF.png': the sniff field (firing rate by latency from inhalation
     and sniff frequency), with its max projections along time and frequency
@@ -25,14 +25,13 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 import scipy.io
 from matplotlib.colors import ListedColormap
 from scipy.signal import savgol_filter
 
-from sniff_locking import FIELD_BWIDTH, FIELD_FREQ_EDGES, FS, KS_ROOT, REGIONS, WINDOW_MS, sniff_field
+from sniff_locking import FIELD_BWIDTH, FIELD_FREQ_EDGES, FS, REGIONS, WINDOW_MS, sniff_field
 
-from frames import SearchFrames
+from frames import SearchFrames, session_units
 
 SNIFF_DIR = 'E:/cbm-odor/output/sniff_py/'  # <mouse>/<session>/sniff_params.npy from make_sniff_params.py (or .mat from the MATLAB one)
 OUT_DIR = 'E:/cbm-odor/output/sniff_py/png/'  # figures are saved to <mouse>/<session>/ in here
@@ -193,22 +192,18 @@ def save(fig, file):
 
 
 def plot_region(args):
-    """Figures for every non-noise unit of one session/region. Returns the number of units plotted."""
+    """Figures for every unit of one session/region (frames.session_units). Returns the number of units plotted."""
     mouse, session, region, sniff_dir, out_dir, redo = args
-    ks_dir = os.path.join(KS_ROOT, f'{region}-ks', mouse, session)
-    info_file = os.path.join(ks_dir, 'cluster_info.tsv')
-    if not os.path.exists(info_file):
-        print(f'{mouse}/{session} {region}: no cluster_info.tsv, skipping', flush=True)
+    loaded = session_units(mouse, session, region)
+    if loaded is None:
+        print(f'{mouse}-{session} {region}: bad session or no sorting, skipping', flush=True)
         return 0
+    units, spike_ms, last = loaded
     all_locs, all_durs = load_sniffs(os.path.join(sniff_dir, mouse, session))
-    spike_times = np.load(os.path.join(ks_dir, 'spike_times.npy')).ravel()
-    clusters = np.load(os.path.join(ks_dir, 'spike_clusters.npy')).ravel()
-    # every unit that phy curation did not label noise (blank labels are kept)
-    info = pd.read_csv(info_file, sep='\t')
-    clinclude = np.sort(info.loc[info['group'].fillna('') != 'noise', 'cluster_id'].to_numpy())[::-1]
+    order = np.argsort(units['cluster_id'].to_numpy())[::-1]  # highest cluster id first, as the MATLAB script
+    clinclude = units['cluster_id'].to_numpy()[order]
 
-    # only sniffs before the last spike (MATLAB's uint64 division rounds)
-    last = (int(spike_times[-1]) + 15) // 30
+    # only sniffs before the last spike
     locs, durs = all_locs[all_locs < last], all_durs[all_locs < last]
     in_search = SearchFrames(mouse, session).mask(locs, locs + np.minimum(durs, PMAX))
     locs, durs = locs[in_search], durs[in_search]
@@ -224,7 +219,7 @@ def plot_region(args):
         raster_png = os.path.join(save_dir, f'{region} cl {cl} {PMAX} ms raster.png')
         if not redo and os.path.exists(snf_png) and os.path.exists(raster_png):
             continue
-        spikes = spike_times[clusters == cl].astype(float) / 30
+        spikes = spike_ms[order[cll]]
         try:
             save(plot_field(field_for_plot(spikes, locs, durs), first_cluster=cll == 0), snf_png)
             stack = raster_points(spikes, locs, durs)

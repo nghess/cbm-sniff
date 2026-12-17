@@ -26,7 +26,9 @@ import pandas as pd
 from scipy.ndimage import gaussian_filter1d
 
 import position_locking as pl
-import frames as si
+from cbmcore import arena, epochs, label_epochs, load_events, paths
+from cbmcore.place import PlaceMaps, nearest_frame
+from frames import EPOCH_OUTPUTS, session_units
 
 FLIP_STATES = [0, 1, 2]  # as in cluster-states-viewer (config.FLIP_STATES); constant within a trial
 N_BOOT = 1000  # trial bootstraps for the 95% CI
@@ -53,35 +55,30 @@ class FlipSession:
 
     def __init__(self, mouse, session, epoch='search', region='ob'):
         self.mouse, self.session, self.epoch, self.region = str(mouse), session, epoch, region
-        _, self.spike_times, self.clusters = pl.load_units(self.mouse, session, region)
-        self.sess = pl.Session(self.mouse, session, last_ms=(int(self.spike_times[-1]) + 15) // 30,
-                               n_shuffle=0, epoch=epoch)
-        # tracked frames with their epoch and flip state, as in frames.Session / the viewer
-        ev = pd.read_csv(os.path.join(pl.EVENTS_DIR, self.mouse, session, 'events.csv'),
-                         usecols=['timestamp_ms', 'nose_x', 'nose_y', 'flip_state', 'trial_number', *si.EPOCH_COLUMNS])
-        ev = ev.sort_values('timestamp_ms')
-        ev['epoch'] = si.frame_epochs(ev)
-        not_active = (ev['epoch'] == si.epochs.SEARCH) & (ev['target_cell'].isna() | ev['iti'].isin([True, 'True']))
+        units, spike_ms, last = session_units(self.mouse, session, region)
+        self.spike_ms = dict(zip(units['cluster_id'], spike_ms))
+        self.sess = pl.Session(self.mouse, session, last_ms=last, n_shuffle=0, epoch=epoch)
+        # every frame with its epoch and flip state; place maps on the model's 3 x 7 position bins (cbmcore PlaceMaps)
+        ev = load_events(paths.Session('cbm-odor', self.mouse, session))
+        ev['epoch'] = label_epochs(ev)
+        not_active = (ev['epoch'] == epochs.SEARCH) & (ev['target_cell'].isna() | ev['iti'])
         ev['flip_state'] = ev['flip_state'].where(~not_active, -1)   # in no flip state
-        ev = ev.dropna(subset=['timestamp_ms', 'nose_x', 'nose_y'])
         self.frame_ms = ev['timestamp_ms'].to_numpy(float)
         self.flip, self.trial = ev['flip_state'].to_numpy(), ev['trial_number'].to_numpy()
-        xe, ye = pl.pos_edges()  # 3 x 7, same bins as the scored model and the bottom row
-        self.nx, self.ny = len(xe) - 1, len(ye) - 1
-        frame_bin = si.bin_index(ev['nose_x'].to_numpy(float), ev['nose_y'].to_numpy(float), xe, ye)
-        self.frame_bin = frame_bin
-        self.frame_ok = (ev['epoch'].to_numpy() == si.EPOCH_OUTPUTS[epoch]) & (frame_bin >= 0)
-        self.frame_s = np.median(np.diff(self.frame_ms[:100])) / 1000.0
-        sniff_frame = si.nearest_frame(self.sess.locs, self.frame_ms)
+        self.pm = PlaceMaps(self.frame_ms, ev['nose_x'], ev['nose_y'], bin_px=pl.POS_BIN_PX, box=arena.FRAME_BOX)
+        self.nx, self.ny = self.pm.shape
+        self.frame_ok = ev['epoch'].to_numpy() == EPOCH_OUTPUTS[epoch]
+        sniff_frame = nearest_frame(self.sess.locs, self.frame_ms)
         self.sniff_flip, self.sniff_trial = self.flip[sniff_frame], self.trial[sniff_frame]
         self.sniff_y = self.sess.pos_bins[self.sess.pos] % self.sess.ny
+
+    def spikes(self, cluster):
+        return self.spike_ms[cluster]
 
     def plot(self, cluster, interaction_z=None, timing_z=None, save_dir=None, show=True, info_z=None):
         import matplotlib.pyplot as plt
         sess, n_lat = self.sess, self.sess.n_lat
-        spikes = self.spike_times[self.clusters == cluster].astype(float) / 30
-        tracked = spikes[(spikes >= self.frame_ms[0]) & (spikes <= self.frame_ms[-1])]
-        spike_frame = si.nearest_frame(tracked, self.frame_ms)
+        spikes = self.spikes(cluster)
         k, lat = sess.unit(spikes)
         lb = np.minimum((lat // pl.LAT_BIN_MS).astype(int), n_lat - 1)
         lat_c = sess.lat_edges[:-1] + pl.LAT_BIN_MS / 2
@@ -90,9 +87,8 @@ class FlipSession:
         maps, profiles, boots, fields, labels = [], [], [], [], []
         for s in FLIP_STATES:
             fm = (self.flip == s) & self.frame_ok
-            occ = np.bincount(self.frame_bin[fm], minlength=self.nx * self.ny) * self.frame_s
-            counts = np.bincount(self.frame_bin[spike_frame[fm[spike_frame]]], minlength=self.nx * self.ny)
-            maps.append(np.where(occ >= si.MIN_OCCUPANCY_S, counts / np.maximum(occ, 1e-9), np.nan).reshape(self.nx, self.ny))
+            occ = self.pm.occupancy(fm)
+            maps.append(self.pm.grid(self.pm.rate_map(spikes, fm)))
 
             sel = self.sniff_flip == s
             ks = sel[k]
@@ -116,7 +112,8 @@ class FlipSession:
                               for l in range(n_lat)], -1)
                 r = gaussian_filter1d(C.astype(float), 1, axis=-1) / gaussian_filter1d(O, 1, axis=-1)
                 fields.append(np.where(O >= 0.5 * O[:, :1], r, np.nan))
-            labels.append(f'flip {s}: {occ.sum():.0f} s, {np.unique(self.trial[fm]).size} trials, {sel.sum()} sniffs')
+            labels.append(f'flip {s}: {occ.sum():.0f} s, {np.unique(self.trial[fm & (self.pm.frame_bin >= 0)]).size} trials, '
+                          f'{sel.sum()} sniffs')
 
         fig, axes = plt.subplots(2, 4, figsize=(17, 9), gridspec_kw=dict(width_ratios=[1, 1, 1, 1.6]))
         with warnings.catch_warnings():
@@ -178,7 +175,7 @@ def plot_session(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--epoch', default='search', choices=list(si.EPOCH_OUTPUTS))
+    ap.add_argument('--epoch', default='search', choices=list(EPOCH_OUTPUTS))
     ap.add_argument('--regions', nargs='*', default=['ob', 'hc'])
     ap.add_argument('--sessions', nargs='*', help='only these <mouse>/<session> (default: all scored sessions)')
     ap.add_argument('--out-dir', default=PNG_DIR)
