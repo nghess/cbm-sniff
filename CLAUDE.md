@@ -1,4 +1,4 @@
-# cbm-sniffing
+# cbm-sniff
 
 @README.md
 

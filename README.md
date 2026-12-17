@@ -1,9 +1,10 @@
-# cbm-sniffing
+# cbm-sniff
 
 Sniff-related analyses for the cbm-odor experiment. It covers sniff detection, and how olfactory bulb (`ob`) and
 hippocampal CA1 (`hc`) units relate to sniffing: locking to the sniff cycle, how that locking depends on where the
 animal is in the arena, place tuning per sniff, putative mitral and tufted cells, and firing against sniff rate.
-(The project started as sniff rasters, under the name sniff-raster.)
+(The project started as sniff rasters, under the name sniff-raster, then cbm-sniffing; the scripts' folder
+keeps the first name.)
 
 The original analysis is MATLAB (`sniff-raster-matlab/`). The Python scripts in `sniff-raster-python/` port
 it and add the other analyses. Notebooks live at the top level, numbered in reading order, and add
