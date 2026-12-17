@@ -6,7 +6,7 @@ excludes a unit or makes it ambiguous, and screen_reason lists every one it fail
 labels (mt_cell_inventory.csv) are joined unchanged as mt_* columns; they are not used by the screen.
 
 Stage 0, single-unit quality, is reported in quality_flags but does not change the label: most OB clusters
-are multi-unit (median 3% of ISIs < 1.5 ms; 7% of units pass the spec's 1%), and they are kept.
+are multi-unit (median 3% of ISIs < 1.5 ms; 6% of units pass the spec's 1%, Dec 2026), and they are kept.
   - isi_violations: fraction of ISIs < refractory_ms above max_isi_violation
   - poor_isolation: isolation distance below min, or L-ratio above max, from the Kilosort PC features of the
     unit's tetrode (first n_pcs PCs on each of its 4 wires; the other spikes are every other cluster on the

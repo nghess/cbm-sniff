@@ -222,7 +222,7 @@ whole-session `spatial_info.csv`, `sniff_rate_map_all.csv` and `position_locking
 
 Retrieval is short under these labels (about 3 min per session, in 1-2 s bouts), so `position_locking.py` keeps a
 median of only 2 position bins per session in retrieval. A session with fewer than 2 bins that reach
-`MIN_SNIFFS_PER_BIN` is left unscored (NaN): 82 of 119 sessions and 435 of 1,968 OB units have retrieval scores, and
+`MIN_SNIFFS_PER_BIN` is left unscored (NaN): 64 of 116 sessions and 278 of 1,126 OB units have retrieval scores (Dec 17, 2026), and
 those are at chance.
 
 **Search only (Nov 23, 2026).** Sniff locking, theta locking, the M/T classifier, the sniff rasters and the sniff measures of
