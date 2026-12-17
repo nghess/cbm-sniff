@@ -207,7 +207,11 @@ def score_session(args):
         print(f'{mouse}/{session}: no events.csv, so no search epoch, skipping', flush=True)
         return []
     lfp = np.load(lfp_file, mmap_mode='r')
-    cutoffs = cbm_lfp.headstage_cutoffs(paths.Session('cbm-odor', mouse, session))
+    try:
+        cutoffs = cbm_lfp.headstage_cutoffs(paths.Session('cbm-odor', mouse, session))
+    except FileNotFoundError:  # no settings.xml (9004-x6): the phase lead can't be removed, so the session is left out
+        print(f'{mouse}-{session}: no Open Ephys settings.xml, so no headstage cutoffs, skipping', flush=True)
+        return []
     frames = SearchFrames(mouse, session)
     loaded = session_units(mouse, session, 'hc')
     if loaded is None:
