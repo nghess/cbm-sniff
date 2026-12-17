@@ -26,7 +26,7 @@ import pandas as pd
 from scipy.ndimage import gaussian_filter1d
 
 import position_locking as pl
-import spatial_info as si
+import frames as si
 
 FLIP_STATES = [0, 1, 2]  # as in cluster-states-viewer (config.FLIP_STATES); constant within a trial
 N_BOOT = 1000  # trial bootstraps for the 95% CI
@@ -56,7 +56,7 @@ class FlipSession:
         _, self.spike_times, self.clusters = pl.load_units(self.mouse, session, region)
         self.sess = pl.Session(self.mouse, session, last_ms=(int(self.spike_times[-1]) + 15) // 30,
                                n_shuffle=0, epoch=epoch)
-        # tracked frames with their epoch and flip state, as in spatial_info.Session / the viewer
+        # tracked frames with their epoch and flip state, as in frames.Session / the viewer
         ev = pd.read_csv(os.path.join(pl.EVENTS_DIR, self.mouse, session, 'events.csv'),
                          usecols=['timestamp_ms', 'nose_x', 'nose_y', 'flip_state', 'trial_number', *si.EPOCH_COLUMNS])
         ev = ev.sort_values('timestamp_ms')

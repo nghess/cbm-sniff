@@ -11,7 +11,7 @@ corresponds to CYCLE_HZ. Each spike in a kept cycle gets a phase from its positi
 linear in time: 0 deg = trough, 360 = next trough (the peak falls near 180; peak_phase_deg gives
 where on average).
 
-Only theta cycles wholly in the search epoch are scored (spatial_info.SearchFrames).
+Only theta cycles wholly in the search epoch are scored (frames.SearchFrames).
 
 For every hc unit that phy curation did not label noise this writes one row to OUT_DIR/theta_locking.csv:
   - channel, n_cycles, theta_hz (median kept-cycle frequency), peak_phase_deg, n_spikes_in_cycles,
@@ -52,7 +52,7 @@ from scipy.signal import butter, find_peaks, hilbert, sosfiltfilt
 
 from cbmcore import lfp as cbm_lfp, paths
 from sniff_locking import skaggs_info
-from spatial_info import SearchFrames
+from frames import SearchFrames
 
 ROOT = 'E:/cbm-odor/'
 OUT_DIR = 'E:/cbm-odor/output/theta/'

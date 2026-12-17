@@ -68,10 +68,14 @@ join one-to-one. They read the MATLAB sniff params in `sniff/`.
 | Script | Output | What it scores |
 |---|---|---|
 | `sniff_locking.py` | `sniff/sniff_locking.csv`; with `--stats`, `<region>-stats/<mouse>/<session>/sniff_locking.csv` | Sniff locking: Skaggs information between spiking and latency from inhalation, shuffle-corrected (`info_z`, `info_p`), and the peak latency of the sniff field, search sniffs only. `--experiment cbm-vision` reads the Python port's `sniff_py/` sniffs. `--stats` (Dec 9, 2026) writes the per-unit table, keyed by `unit_id`, for every session but the bad ones; readers check `n_spikes` against the sorting |
-| `spatial_info.py` | `sniff/spatial_info_<epoch>.csv` | Place tuning: Skaggs spatial information and its shuffle z-score (`ssi`), for the search and retrieval epochs separately |
 | `position_locking.py` | `sniff/position_locking_<epoch>.csv` (ob), `position_locking_hc_<epoch>.csv` (hc, from `--regions hc --out E:/cbm-odor/output/sniff/position_locking_hc.csv`) | Whether position changes a unit's sniff-locking beyond its rate: `interaction_*` (any change in the latency profile) and `timing_*` (a change in when in the sniff it fires) |
 | `sniff_rate_map.py` | `sniff/sniff_rate_map_<epoch>.csv` (`search`, `retrieval`; ob and hc) | Place tuning per second vs per sniff: `si_rate` (usual SI, spikes / occupancy) and `si_sniff` (spikes / sniffs, i.e. the rate map divided by the sniff-rate map), each with a shuffle z and p; `r_rate_sniff`, how closely the rate map follows the sniff-rate map; `si_sniffing`, how unevenly the session's sniff rate is spread over the arena |
 | `sniff_rate_model.py` | `sniff/sniff_rate_model.csv`, `sniff_rate_tuning.npz`, `sniff_rate_sessions.csv` (ob and hc) | Firing rate against sniff rate (below) |
+
+Place tuning (SI, SSI) is not scored here: the notebooks read cbm-ssi's master tables
+(`<region>-stats/<mouse>/<session>/ssi.csv`, `ssi_retrieval.csv`) with `cbmcore.stats`. `spatial_info.py`, which wrote
+`sniff/spatial_info_<epoch>.csv`, was retired on Dec 16, 2026 (one script per task); its frame and grid helpers are
+`frames.py` (`SearchFrames`, `frame_epochs`, `Session`), which the scripts here import.
 
 ### Firing rate and sniff rate
 
@@ -208,9 +212,9 @@ It needs `ob_lfp.npy` (`make_hc_lfp.py --region ob`) and the raw `continuous.dat
 
     python ob_screening.py [--sessions 9000/o2 ...] [--workers 4] [--relabel]
 
-Behavioral epochs come from `cbmcore.label_epochs` (through `spatial_info.frame_epochs`): **search** is the ITI and
+Behavioral epochs come from `cbmcore.label_epochs` (through `frames.frame_epochs`): **search** is the ITI and
 search until the target is found, and **retrieval** runs from the find until the animal pokes a port. Consumption is
-excluded. These scripts used an older edge-triggered copy until Nov 23, 2026. `spatial_info_<epoch>.csv`,
+excluded. These scripts used an older edge-triggered copy until Nov 23, 2026. `spatial_info_<epoch>.csv` (retired Dec 16),
 `position_locking_*` and `sniff_rate_map_<epoch>.csv` were rerun with cbmcore's labels that day; the older
 whole-session `spatial_info.csv`, `sniff_rate_map_all.csv` and `position_locking.csv` were retired (copies in
 `E:/cbm-odor/output/_pre_search_fix_2026-11-23/`).
@@ -221,7 +225,7 @@ median of only 2 position bins per session in retrieval. A session with fewer th
 those are at chance.
 
 **Search only (Nov 23, 2026).** Sniff locking, theta locking, the M/T classifier, the sniff rasters and the sniff measures of
-the OB screen use only sniffs or theta cycles wholly in the search epoch (`spatial_info.SearchFrames`). The sniff-rate and
+the OB screen use only sniffs or theta cycles wholly in the search epoch (`frames.SearchFrames`). The sniff-rate and
 HMM models use only 250 ms bins whose every frame is search. The flip-state figures leave out the ITI. The screen's unit-quality measures still use the whole
 recording. Retrieval tables are separate from search and are used only for explicit search-against-retrieval comparisons.
 

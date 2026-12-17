@@ -9,11 +9,11 @@ map (sniffs/sec in the same bin) gives spikes per sniff, which removes that:
     sniff rate f_i = sniffs_i / occ_i                 (sniffs/sec)
     per sniff  s_i = r_i / f_i = spikes_i / sniffs_i  (spikes per sniff)
 
-Binning, frames, epochs and the spike-to-frame alignment are those of spatial_info.py (the cluster-viewer
+Binning, frames, epochs and the spike-to-frame alignment are those of frames.py (cluster-viewer's grid) (the cluster-viewer
 settings: 129 px bins over the fixed arena, spikes and sniffs take the bin of their nearest tracked
 frame, restricted to the tracked window). Sniffs are the good inhalations of sniff_params.mat
 (sniff_locking.load_sniffs), each counted in the bin of the nose at its inhalation. Both maps use the
-same bins: occupancy >= spatial_info.MIN_OCCUPANCY_S and >= MIN_SNIFFS_PER_BIN sniffs. Maps are not
+same bins: occupancy >= frames.MIN_OCCUPANCY_S and >= MIN_SNIFFS_PER_BIN sniffs. Maps are not
 smoothed.
 
 Scores per unit and epoch (search / retrieval), both Skaggs information in bits/spike:
@@ -22,14 +22,14 @@ Scores per unit and epoch (search / retrieval), both Skaggs information in bits/
   - si_sniff: the same with sniffs as the occupancy, p_i = fraction of sniffs, r_i = spikes / sniff,
     i.e. the KL divergence of the spikes' spatial distribution from the sniffs'.
   - si_*_z, si_*_p: against N_SHUFFLE circular shifts of the spikes' frame indices within the epoch's
-    tracked frames (as spatial_info.Session.epoch_si); the trajectory and the sniffs stay put, so both
+    tracked frames (as frames.Session.epoch_si); the trajectory and the sniffs stay put, so both
     nulls come from the same shifts.
   - r_rate_sniff: Pearson r across bins between the rate map and the sniff-rate map (how much the rate
     map follows sniffing); r_rate_per_sniff: between the rate map and the spikes-per-sniff map.
 Per session and epoch, si_sniffing (bits/sniff) is the KL divergence of the sniffs' spatial distribution
 from occupancy: how unevenly sniff rate is spread over the arena.
 
-Units under spatial_info.MIN_SPIKES whole-session spikes keep their row with NaN scores.
+Units under frames.MIN_SPIKES whole-session spikes keep their row with NaN scores.
 
 Usage:
     python sniff_rate_map.py [--sessions 9000/o2 ...] [--regions ob hc] [--n-shuffle 500] [--out FILE]
@@ -43,7 +43,7 @@ from multiprocessing import Pool
 import numpy as np
 import pandas as pd
 
-import spatial_info as si
+import frames as si
 from sniff_locking import SNIFF_DIR, load_sniffs
 
 OUT_FILE = 'E:/cbm-odor/output/sniff/sniff_rate_map.csv'  # one file per epoch: <out>_<epoch>.csv
@@ -53,7 +53,7 @@ N_SHUFFLE = 500
 
 
 class MapSession(si.Session):
-    """spatial_info.Session plus the session's sniffs, each with its nearest tracked frame."""
+    """frames.Session plus the session's sniffs, each with its nearest tracked frame."""
 
     def __init__(self, mouse, session):
         self.mouse, self.session = str(mouse), session

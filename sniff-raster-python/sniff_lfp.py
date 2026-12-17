@@ -27,7 +27,7 @@ from qc.text import SNIFF_RATE, session_label  # noqa: E402
 
 import slides                                 # noqa: E402
 from make_hc_lfp import GAIN                  # noqa: E402  (uV per ADC unit)
-from spatial_info import SearchFrames         # noqa: E402
+from frames import SearchFrames         # noqa: E402
 
 EXPERIMENT = 'cbm-odor'
 SNIFF_PY = paths.DATA_ROOT / EXPERIMENT / paths.OUTPUT / 'sniff_py'

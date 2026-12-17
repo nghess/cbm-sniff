@@ -19,7 +19,7 @@ one for cbm-vision), this computes:
   - peak latency: time of the peak of the sniff field's max projection across rows (the trace
     above the sniff field plot), from a port of matlab/sniff_fielder16.m.
 
-Only sniffs wholly in the search epoch are scored (spatial_info.SearchFrames).
+Only sniffs wholly in the search epoch are scored (frames.SearchFrames).
 
 Sniff and spike times are handled exactly as in matlab/sniff_raster.m, so latencies match the
 rasters (and their times are on the spike clock, as make_sniff_params.py).
@@ -54,7 +54,7 @@ import scipy.io
 from scipy.ndimage import gaussian_filter
 
 from cbmcore import outputs, paths
-from spatial_info import SearchFrames
+from frames import SearchFrames
 
 SNIFF_DIR = 'E:/cbm-odor/output/sniff/'  # <mouse>/<session>/sniff_params.mat
 KS_ROOT = 'E:/cbm-odor/'  # phy-curated spikes in <region>-ks/<mouse>/<session>/
@@ -63,11 +63,7 @@ STATS_FILE = 'sniff_locking.csv'  # in <region>-stats/<mouse>/<session>/
 STATS_ABOUT = ('sniff_locking.csv: temporal information about the time since inhalation (Skaggs bits/spike, '
                'shuffle-corrected, z and p against 500 within-sniff shuffles), search epoch only, '
                'cbm-sniff sniff-raster-python/sniff_locking.py --stats')
-EXCLUDE = {('cbm-odor', '9004', 'x3'): 'ephys stopped at 752 s of 2706 s; hc-ks and ob-ks gone',
-           ('cbm-odor', '9003', 'x12'): 'ephys recording stopped at 304 s of a 2739 s session (Dec 1, 2026)',
-           ('cbm-vision', '9009', 'v4'): 'cluster_notes.txt: mostly bad session',
-           ('cbm-vision', '9009', 'v5'): 'cluster_notes.txt: ob/hc CUs megachopped, probably remove',
-           ('cbm-vision', '9009', 'v9'): 'cluster_notes.txt: fully bad session'}
+from cbmcore.paths import BAD_SESSIONS as EXCLUDE  # noqa: E402  the bad sessions (d:/code/CLAUDE.md); one copy, in cbmcore
 REGIONS = ['ob', 'hc']
 FS = 1e3
 WINDOW_MS = 250  # same as pmax in sniff_raster.m
@@ -230,7 +226,7 @@ def write_stats(experiment, rows):
     mouse, session, region = t['mouse'].iloc[0], t['session'].iloc[0], t['region'].iloc[0]
     t = t.drop(columns=['mouse', 'session', 'region']).rename(columns={'cluster': 'unit_id', 'group': 'label'})
     t = t.sort_values('unit_id')
-    f = os.path.join(str(paths.DATA_ROOT), experiment, f'{region}-stats', mouse, session, STATS_FILE)
+    f = str(paths.Session(experiment, mouse, session).stats_dir(region) / STATS_FILE)
     os.makedirs(os.path.dirname(f), exist_ok=True)
     tmp = f + '.tmp'
     t.to_csv(tmp, index=False)

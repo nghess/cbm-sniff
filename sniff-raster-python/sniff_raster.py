@@ -32,7 +32,7 @@ from scipy.signal import savgol_filter
 
 from sniff_locking import FIELD_BWIDTH, FIELD_FREQ_EDGES, FS, KS_ROOT, REGIONS, WINDOW_MS, sniff_field
 
-from spatial_info import SearchFrames
+from frames import SearchFrames
 
 SNIFF_DIR = 'E:/cbm-odor/output/sniff_py/'  # <mouse>/<session>/sniff_params.npy from make_sniff_params.py (or .mat from the MATLAB one)
 OUT_DIR = 'E:/cbm-odor/output/sniff_py/png/'  # figures are saved to <mouse>/<session>/ in here

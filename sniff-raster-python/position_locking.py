@@ -26,7 +26,7 @@ fit by two Poisson log-linear models:
     interaction_frac = interaction_corrected / lock_bits_per_spike.
 
 Epochs (--epochs, default search retrieval): sniffs are restricted to one behavioral epoch
-(cbmcore.label_epochs, through spatial_info.frame_epochs), keeping only sniffs whose inhalation and
+(cbmcore.label_epochs, through frames.frame_epochs), keeping only sniffs whose inhalation and
 window end both fall in it, so consumption/drinking never enters the counts or the null.
 
 Usage:
@@ -43,13 +43,13 @@ import numpy as np
 import pandas as pd
 
 from sniff_locking import SNIFF_DIR, KS_ROOT, WINDOW_MS, SEED, load_sniffs, assign_spikes
-from spatial_info import EPOCH_COLUMNS, EPOCH_OUTPUTS, frame_epochs
+from frames import EPOCH_COLUMNS, EPOCH_OUTPUTS, frame_epochs
 
 EVENTS_DIR = 'E:/cbm-odor/events/'  # <mouse>/<session>/events.csv
 OUT_FILE = 'E:/cbm-odor/output/sniff/position_locking.csv'
 ARENA_X_RANGE_PX = (0, 888)
 ARENA_Y_RANGE_PX = (0, 1968)
-POS_BIN_PX = 296  # 3 x 7 bins; coarser than spatial_info.py so each bin has enough sniffs
+POS_BIN_PX = 296  # 3 x 7 bins; coarser than frames.py's grid so each bin has enough sniffs
 LAT_BIN_MS = 10
 N_FREQ = 5
 MIN_SNIFFS_PER_BIN = 100
@@ -72,12 +72,12 @@ class Session:
     """Sniffs of one session with their frequency stratum, position bin and latency occupancy."""
 
     def __init__(self, mouse, session, last_ms=np.inf, n_shuffle=N_SHUFFLE, epoch=None):
-        """epoch: None for every sniff, or a key of spatial_info.EPOCH_OUTPUTS to keep only sniffs whose
+        """epoch: None for every sniff, or a key of frames.EPOCH_OUTPUTS to keep only sniffs whose
         inhalation and window end (inhalation + min(duration, WINDOW_MS)) both fall in that epoch."""
         locs, durs = load_sniffs(os.path.join(SNIFF_DIR, mouse, session, 'sniff_params.mat'))
         ev = pd.read_csv(os.path.join(EVENTS_DIR, mouse, session, 'events.csv'),
                          usecols=['timestamp_ms', 'nose_x', 'nose_y', *EPOCH_COLUMNS]).sort_values('timestamp_ms')
-        # epochs come from the full event stream, before untracked frames are dropped (as in spatial_info.py)
+        # epochs come from the full event stream, before untracked frames are dropped (as in frames.Session)
         ev['epoch'] = frame_epochs(ev)
         ev = ev.dropna(subset=['timestamp_ms', 'nose_x', 'nose_y'])
         frame_ms = ev['timestamp_ms'].to_numpy(float)

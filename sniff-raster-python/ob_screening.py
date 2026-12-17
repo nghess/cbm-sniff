@@ -74,7 +74,7 @@ from scipy.stats import chi2
 from make_hc_lfp import CHANNELS, FS, GAIN, N_CH, raw_file
 from mt_classifier import random_onsets
 from sniff_locking import KS_ROOT, SEED, load_sniffs
-from spatial_info import SearchFrames
+from frames import SearchFrames
 
 ROOT = 'E:/cbm-odor/'
 SNIFF_DIR = 'E:/cbm-odor/output/sniff/'

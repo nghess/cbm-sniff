@@ -22,7 +22,7 @@ unit. Units in the training set get their leave-one-out posterior.
 cell_type is 'tufted' or 'mitral' when the discriminant's posterior for that type is at least
 CALL_POSTERIOR, otherwise 'other' (other_reason: few_spikes, not_locked or ambiguous).
 
-Only sniffs whose whole histogram window lies in the search epoch are used (spatial_info.SearchFrames), for the real
+Only sniffs whose whole histogram window lies in the search epoch are used (frames.SearchFrames), for the real
 and the random onsets alike. Inhalation onsets are i_locs of the MATLAB sniff params: the thermistor's temperature maximum,
 i.e. the zero-flow point at the start of inhalation, which is how the paper defines onset.
 
@@ -50,7 +50,7 @@ from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.model_selection import LeaveOneOut, cross_val_predict
 
 from sniff_locking import KS_ROOT, SEED, load_sniffs
-from spatial_info import SearchFrames
+from frames import SearchFrames
 
 SNIFF_DIR = 'E:/cbm-odor/output/sniff/'  # <mouse>/<session>/sniff_params.mat
 OUT_FILE = 'E:/cbm-odor/output/sniff/mt_cell_inventory.csv'
