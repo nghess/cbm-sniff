@@ -17,6 +17,14 @@ LIGHT = '#bdbcb8'                                     # individual mice / sessio
 SLIDE = (13.33, 7.5)                                  # inches: a 16:9 slide
 OUT_DIR = Path(__file__).parents[1] / 'output' / 'slides'   # cbm-sniff/output/slides
 MARGINS = dict(top=0.83, bottom=0.15, left=0.08, right=0.97)
+SNIFF_RATE = 'sniffs/sec'                              # cbm-qc's qc/text.py (the style guide), copied
+
+
+def session_label(mouse, session):
+    """'<mouse>-<session>', e.g. '9005-x3' (cbm-qc's qc/text.py, copied as the style guide asks)."""
+    return f'{mouse}-{session}'
+
+
 STYLE = {
     'figure.facecolor': PAPER, 'axes.facecolor': PAPER, 'savefig.facecolor': PAPER,
     'axes.spines.top': False, 'axes.spines.right': False, 'axes.edgecolor': MUTED,

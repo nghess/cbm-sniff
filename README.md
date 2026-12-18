@@ -254,7 +254,7 @@ scored unit to `sniff/flip_state_png/<region>/<mouse>/<session>/`.
 
 `sniff_lfp.py` draws a stretch of one session: the sniff signal with its marks, and one OB and one CA1 LFP channel (1-100 Hz).
 `clean_windows` ranks search-epoch windows by sniff quality alone. `slides.py` is the slide style, copied from cbm-direction.
-`sniff_lfp.py` needs cbm-qc at `d:/code/cbm-qc`.
+`sniff_lfp.py` reads the sniff signal and its per-sniff quality through `cbmcore.sniff_signal` (cbm-qc's code, moved there Dec 17, 2026), so no cbm project is imported.
 
 **Sniff times were 2 ms late until Nov 30, 2026.** `i_locs` and `e_locs` were 2 samples after their extremum of the sniff signal (1 from
 1-based numbering, 1 from a `+ 1` in the peak search, both from the MATLAB script) while every consumer read them as ms on the spike clock.

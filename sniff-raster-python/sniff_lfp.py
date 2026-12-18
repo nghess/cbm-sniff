@@ -13,21 +13,16 @@ Everything is on the 1 ms spike clock (sample i at i ms):
     onset = minimum), ms on the spike clock
 Only stretches wholly in the search epoch are offered by clean_windows.
 """
-import sys
-
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from cbmcore import lfp as cbm_lfp, paths
+from cbmcore import sniff_signal as quality   # the sniff signal and per-sniff quality (cbm-qc's, in cbmcore since Dec 17, 2026)
 from scipy.signal import butter, sosfiltfilt, welch
 
-sys.path.insert(0, 'D:/code/cbm-qc')          # qc.sniff_quality, qc.text
-from qc import sniff_quality as quality       # noqa: E402
-from qc.text import SNIFF_RATE, session_label  # noqa: E402
-
-import slides                                 # noqa: E402
-from make_hc_lfp import GAIN                  # noqa: E402  (uV per ADC unit)
-from frames import SearchFrames         # noqa: E402
+import slides
+from frames import SearchFrames
+from make_hc_lfp import GAIN                  # uV per ADC unit
+from slides import SNIFF_RATE, session_label
 
 EXPERIMENT = 'cbm-odor'
 SNIFF_PY = paths.DATA_ROOT / EXPERIMENT / paths.OUTPUT / 'sniff_py'
